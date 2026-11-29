@@ -1,0 +1,161 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const prismaMock = vi.hoisted(() => ({
+  user: { findUnique: vi.fn(), findFirst: vi.fn() },
+  item: { findMany: vi.fn(), findFirst: vi.fn() },
+}));
+
+vi.mock('../prisma', () => ({ prisma: prismaMock }));
+
+import { getItems, getItemById } from './items';
+
+function buildDbItem(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'item-1',
+    title: 'useDebounce hook',
+    description: 'A debounce hook',
+    contentType: 'TEXT',
+    content: 'export const x = 1;',
+    url: null,
+    fileUrl: null,
+    fileName: null,
+    fileSize: null,
+    language: 'typescript',
+    isFavorite: true,
+    isPinned: false,
+    userId: 'user-1',
+    itemTypeId: 'type-1',
+    itemType: {
+      id: 'type-1',
+      name: 'snippet',
+      icon: 'Code',
+      color: '#3b82f6',
+      isSystem: true,
+      userId: null,
+    },
+    tags: [{ itemId: 'item-1', tagId: 'tag-1', tag: { id: 'tag-1', name: 'react' } }],
+    collections: [
+      {
+        itemId: 'item-1',
+        collectionId: 'col-1',
+        collection: { id: 'col-1', name: 'React Patterns' },
+      },
+    ],
+    createdAt: new Date('2026-11-01T10:00:00.000Z'),
+    updatedAt: new Date('2026-11-02T10:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+});
+
+describe('getItemById', () => {
+  it('scopes the query by both id and userId', async () => {
+    prismaMock.item.findFirst.mockResolvedValue(null);
+
+    await getItemById('item-1', 'user-1');
+
+    expect(prismaMock.item.findFirst).toHaveBeenCalledTimes(1);
+    const args = prismaMock.item.findFirst.mock.calls[0][0];
+    expect(args.where).toEqual({ id: 'item-1', userId: 'user-1' });
+    expect(args.include).toMatchObject({
+      itemType: true,
+      tags: { include: { tag: true } },
+      collections: { include: { collection: true } },
+    });
+  });
+
+  it('returns the mapped item', async () => {
+    prismaMock.item.findFirst.mockResolvedValue(buildDbItem());
+
+    const item = await getItemById('item-1', 'user-1');
+
+    expect(item).toMatchObject({
+      id: 'item-1',
+      title: 'useDebounce hook',
+      contentType: 'TEXT',
+      language: 'typescript',
+      isFavorite: true,
+      isPinned: false,
+      tags: [{ id: 'tag-1', name: 'react' }],
+      collections: [{ id: 'col-1', name: 'React Patterns' }],
+      createdAt: '2026-11-01T10:00:00.000Z',
+      updatedAt: '2026-11-02T10:00:00.000Z',
+    });
+    expect(item?.itemType.name).toBe('snippet');
+  });
+
+  it('maps null optional fields to undefined', async () => {
+    prismaMock.item.findFirst.mockResolvedValue(
+      buildDbItem({ description: null, content: null, language: null, tags: [], collections: [] }),
+    );
+
+    const item = await getItemById('item-1', 'user-1');
+
+    expect(item?.description).toBeUndefined();
+    expect(item?.content).toBeUndefined();
+    expect(item?.language).toBeUndefined();
+    expect(item?.tags).toEqual([]);
+    expect(item?.collections).toEqual([]);
+  });
+
+  it('returns null when the item is not found or belongs to another user', async () => {
+    prismaMock.item.findFirst.mockResolvedValue(null);
+
+    await expect(getItemById('item-1', 'other-user')).resolves.toBeNull();
+  });
+
+  it('propagates Prisma errors', async () => {
+    prismaMock.item.findFirst.mockRejectedValue(new Error('db down'));
+
+    await expect(getItemById('item-1', 'user-1')).rejects.toThrow('db down');
+  });
+});
+
+describe('getItems', () => {
+  it('uses the given userId without looking up users', async () => {
+    prismaMock.item.findMany.mockResolvedValue([buildDbItem()]);
+
+    const items = await getItems('user-9');
+
+    expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.item.findMany.mock.calls[0][0].where).toEqual({ userId: 'user-9' });
+    expect(prismaMock.item.findMany.mock.calls[0][0].orderBy).toEqual({ createdAt: 'desc' });
+    expect(items).toHaveLength(1);
+    expect(items[0].id).toBe('item-1');
+  });
+
+  it('falls back to the demo user when no userId is given', async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ id: 'demo-id' });
+    prismaMock.item.findMany.mockResolvedValue([]);
+
+    await getItems();
+
+    expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
+      where: { email: 'demo@devstash.io' },
+    });
+    expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.item.findMany.mock.calls[0][0].where).toEqual({ userId: 'demo-id' });
+  });
+
+  it('falls back to the first user when the demo user is missing', async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    prismaMock.user.findFirst.mockResolvedValue({ id: 'first-id' });
+    prismaMock.item.findMany.mockResolvedValue([]);
+
+    await getItems();
+
+    expect(prismaMock.item.findMany.mock.calls[0][0].where).toEqual({ userId: 'first-id' });
+  });
+
+  it('returns an empty array when no user exists', async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    prismaMock.user.findFirst.mockResolvedValue(null);
+
+    await expect(getItems()).resolves.toEqual([]);
+    expect(prismaMock.item.findMany).not.toHaveBeenCalled();
+  });
+});

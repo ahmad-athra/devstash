@@ -48,3 +48,18 @@ export async function getItems(userId?: string): Promise<Item[]> {
 
   return dbItems.map(mapItem);
 }
+
+// Fetch one item with its full detail, scoped to its owner.
+// Returns null when the item doesn't exist or belongs to another user.
+export async function getItemById(id: string, userId: string): Promise<Item | null> {
+  const dbItem = await prisma.item.findFirst({
+    where: { id, userId },
+    include: {
+      itemType: true,
+      tags: { include: { tag: true } },
+      collections: { include: { collection: true } },
+    },
+  });
+
+  return dbItem ? mapItem(dbItem) : null;
+}

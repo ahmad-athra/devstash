@@ -19,6 +19,7 @@ Read the following to get full context of the project:
 - @context/project-overview.md
 - @context/coding-standards.md
 - @context/ai-interaction.md
+- @context/ui-ux-guidelines.md
 - @context/current-feature.md
 <!-- END:Devstash project context -->
 
