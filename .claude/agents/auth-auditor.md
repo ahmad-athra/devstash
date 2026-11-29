@@ -2,7 +2,7 @@
 name: auth-auditor
 description: "Use this agent to audit authentication-related code for security vulnerabilities. Focuses on areas NextAuth does NOT handle automatically: password hashing, rate limiting, token security, email verification, password reset, and profile updates. Writes its report to docs/audit-results/AUTH_SECURITY_REVIEW.md."
 tools: Glob, Grep, Read, Write, Bash, WebSearch, WebFetch
-model: inherit
+model: sonnet
 ---
 
 # Auth Security Auditor Subagent

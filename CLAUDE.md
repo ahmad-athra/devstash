@@ -9,6 +9,7 @@
 
 # Claude Code Setup
 
-- Skills live in `.claude/skills/` (`/feature`, `/cleanup`, `/research`, `/list-components`); subagents live in `.claude/agents/` (`code-scanner`, `auth-auditor`, `auth-auditor-2`).
+- Skills live in `.claude/skills/` (`/feature`, `/cleanup`, `/research`, `/list-components`); subagents live in `.claude/agents/` (`code-scanner`, `auth-auditor`, `auth-auditor-2`, `unit-tester`).
+- `/feature` actions: `load`, `start`, `test`, `review`, `explain`, `complete`. `test` hands off to the `unit-tester` agent.
 - `.agents/` and `.gemini/` hold the original Gemini/Antigravity versions. Keep both in sync when changing a skill or agent.
 - Never commit `.claude/settings.local.json` or `.mcp.json` if it contains credentials.

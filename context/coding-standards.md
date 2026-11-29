@@ -46,6 +46,7 @@ Example v4 configuration:
 @theme {
   --color-primary: oklch(50% 0.2 250);
 }
+```
 
 ## File Organization
 
@@ -54,6 +55,7 @@ Example v4 configuration:
 - Server Actions: `src/actions/[feature].ts`
 - Types: `src/types/[feature].ts`
 - Lib/Utils: `src/lib/[utility].ts`
+- Unit tests: next to the file they test, as `[name].test.ts` (e.g. `src/lib/utils.test.ts`)
 
 ## Naming
 
@@ -94,4 +96,15 @@ Example v4 configuration:
 - No commented-out code unless specified
 - No unused imports or variables
 - Keep functions under 50 lines when possible
-```
+
+## Testing
+
+We use [Vitest](https://vitest.dev/) for unit tests (config: `vitest.config.mts`).
+
+- **Scope:** server actions (`src/actions/`) and utilities (`src/lib/`) only. Do **not** write component tests.
+- **Location:** put each test next to its source file as `*.test.ts`. Vitest only picks up `src/lib/**/*.test.ts` and `src/actions/**/*.test.ts`.
+- **No real services:** mock Prisma (`@/lib/prisma`), NextAuth (`@/auth`), Resend, Upstash and any other network or DB dependency with `vi.mock`. Tests must pass without a `.env` file.
+- **Determinism:** use fake timers (`vi.useFakeTimers` / `vi.setSystemTime`) for anything time-based, and `vi.stubEnv` for environment variables.
+- **Module-level state:** if a module caches clients at import time (e.g. `rate-limit.ts`), call `vi.resetModules()` and re-import it inside each test.
+- **Coverage expectation:** every new or changed server action or utility gets tests for its happy path, edge cases and error handling.
+- **Commands:** `pnpm test` (single run) and `pnpm test:watch` (watch mode).

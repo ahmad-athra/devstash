@@ -2,7 +2,7 @@
 name: auth-auditor-2
 description: "Use this agent for a zero-false-positive audit of custom authentication code (password hashing, rate limiting, token generation/expiry/single-use, email verification, password reset). Produces a report with GitHub alerts and diff-block fixes at docs/audit-results/AUTH_SECURITY_AUDIT.md."
 tools: Glob, Grep, Read, Write
-model: inherit
+model: opus
 ---
 
 # Auth Security Auditor Subagent

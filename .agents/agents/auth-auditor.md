@@ -1,7 +1,7 @@
 ---
 name: auth-auditor
 description: "Use this agent to audit all authentication-related code for security vulnerabilities. Focuses on areas NextAuth does NOT handle automatically such as password hashing, rate limiting, token security, email verification flows, and password reset flows.\n\nExamples:\n\n<example>\nContext: User just implemented authentication and wants a security review.\nuser: \"Can you audit my auth implementation for security issues?\"\nassistant: \"I'll launch the auth-auditor agent to review your authentication code for vulnerabilities.\"\n<commentary>\nSince the user is asking for an auth-specific security review, use the auth-auditor agent to perform a focused audit.\n</commentary>\n</example>\n\n<example>\nContext: User added email verification and password reset flows.\nuser: \"Review my email verification and password reset for security\"\nassistant: \"Let me use the auth-auditor agent to check your token generation, expiration, and single-use enforcement.\"\n<commentary>\nThe auth-auditor is specifically designed to audit these flows for common security issues.\n</commentary>\n</example>"
-model: inherit
+model: flash
 tools:
   - view_file
   - grep_search

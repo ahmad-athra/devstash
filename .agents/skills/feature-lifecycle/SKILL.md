@@ -1,7 +1,7 @@
 ---
 name: feature
 description: Manage current feature workflow - start, review, explain, test or complete
-argument-hint: load|start|review|explain|complete
+argument-hint: load|start|test|review|explain|complete
 user-invocable: true
 ---
 
@@ -31,6 +31,7 @@ Execute the requested action parsed from the user's string: {{args}}
 | ---------- | ----------------------------------------- | ----------------------- |
 | `load`     | Load a feature spec or inline description | See actions/load.md     |
 | `start`    | Begin implementation, create branch       | See actions/start.md    |
+| `test`     | Write and run unit tests for the feature  | See actions/test.md     |
 | `review`   | Check goals met, code quality             | See actions/review.md   |
 | `explain`  | Document what changed and why             | See actions/explain.md  |
 | `complete` | Commit, push, merge, reset                | See actions/complete.md |
