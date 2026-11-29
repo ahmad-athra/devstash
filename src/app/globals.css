@@ -31,6 +31,22 @@
   --color-code-variable: #ffa657;
 }
 
+/* Tag chip palette: each tag name always maps to the same hue (see src/lib/tag-colors.ts).
+   `static` because the names are built at runtime, so Tailwind can't detect their usage. */
+@theme static {
+  --color-tag-neutral: #71717a;
+  --color-tag-0: #38bdf8;
+  --color-tag-1: #a78bfa;
+  --color-tag-2: #fbbf24;
+  --color-tag-3: #34d399;
+  --color-tag-4: #fb7185;
+  --color-tag-5: #22d3ee;
+  --color-tag-6: #a3e635;
+  --color-tag-7: #e879f9;
+  --color-tag-8: #fb923c;
+  --color-tag-9: #2dd4bf;
+}
+
 @layer base {
   body {
     background-color: #09090b;
@@ -43,6 +59,12 @@
   html {
     @apply font-sans;
   }
+}
+
+/* Thin, dark scrollbars that match the theme (Firefox + Chromium) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-zinc-700) transparent;
 }
 
 /* Prism custom styles - defined globally to prevent purging of dynamic runtime classes */
@@ -114,8 +136,9 @@ pre code {
 }
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: var(--font-sans);
+  --font-heading: var(--font-geist-sans);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);

@@ -61,7 +61,7 @@ export default function ItemCard({
     }
   };
 
-  const formattedDate = new Date(item.createdAt).toLocaleDateString(undefined, {
+  const formattedDate = new Date(item.createdAt).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
   });
@@ -70,6 +70,7 @@ export default function ItemCard({
     return (
       <div
         onClick={() => onSelect(item)}
+        data-item-card
         style={cardStyle}
         className={`${BASE_CARD_INTERACTION_CLASSES} bg-zinc-900/25 border-zinc-800/60 hover:bg-[color-mix(in_srgb,var(--card-color)_8%,rgba(24,24,27,0.5))] p-3.5 flex items-center justify-between gap-4`}
       >
@@ -93,9 +94,6 @@ export default function ItemCard({
         </div>
 
         <div className="flex items-center gap-3 shrink-0 text-[10px] text-zinc-500 font-mono">
-          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-zinc-800/40 border border-zinc-800/20 capitalize text-[9px]">
-            {item.itemType.name}
-          </span>
           <span>{formattedDate}</span>
         </div>
       </div>
@@ -117,6 +115,7 @@ export default function ItemCard({
         {/* Laptop/Desktop Layout: Grid Card */}
         <div
           onClick={() => onSelect(item)}
+        data-item-card
           style={cardStyle}
           className={`hidden lg:flex ${BASE_CARD_INTERACTION_CLASSES} bg-zinc-900/40 border-zinc-800/80 hover:bg-[color-mix(in_srgb,var(--card-color)_8%,rgba(24,24,27,0.65))] p-4 flex-col justify-between min-h-[140px]`}
         >
@@ -124,10 +123,10 @@ export default function ItemCard({
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span
-                  className="p-1 rounded bg-zinc-800 text-[10px] uppercase font-mono tracking-wider font-semibold shrink-0"
-                  style={{ color: typeColor }}
+                  className="p-1 rounded-md flex items-center justify-center shrink-0 text-(--card-color) bg-[color-mix(in_srgb,var(--card-color)_8%,transparent)]"
+                  title={item.itemType.name}
                 >
-                  {item.itemType.name}
+                  <DynamicIcon name={item.itemType.icon} className="h-3.5 w-3.5" />
                 </span>
                 <h3 className="text-xs font-semibold text-zinc-200 group-hover:text-white transition-colors truncate">
                   {item.title}
@@ -164,6 +163,7 @@ export default function ItemCard({
         {/* Mobile/Tablet Layout: Compact list-style card */}
         <div
           onClick={() => onSelect(item)}
+        data-item-card
           style={cardStyle}
           className={`flex lg:hidden ${BASE_CARD_INTERACTION_CLASSES} bg-zinc-900/25 border-zinc-800/60 hover:bg-[color-mix(in_srgb,var(--card-color)_8%,rgba(24,24,27,0.5))] p-3.5 items-center justify-between gap-4`}
         >
@@ -187,9 +187,6 @@ export default function ItemCard({
           </div>
 
           <div className="flex items-center gap-3 shrink-0 text-[10px] text-zinc-500 font-mono">
-            <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-zinc-800/40 border border-zinc-800/20 capitalize text-[9px] mr-1">
-              {item.itemType.name}
-            </span>
             <button
               onClick={handleToggle}
               className={`p-1 hover:bg-zinc-800/80 rounded transition-colors cursor-pointer shrink-0 ${
@@ -211,6 +208,7 @@ export default function ItemCard({
   return (
     <div
       onClick={() => onSelect(item)}
+        data-item-card
       style={cardStyle}
       className={`${BASE_CARD_INTERACTION_CLASSES} bg-zinc-900/40 border-zinc-800/80 hover:bg-[color-mix(in_srgb,var(--card-color)_8%,rgba(24,24,27,0.65))] p-4 flex flex-col justify-between h-[210px]`}
     >

@@ -63,21 +63,23 @@ export default function Header({
   const percentage = proMode ? 0 : Math.min(100, (itemCount / 50) * 100);
 
   return (
-    <header className="h-16 border-b border-zinc-800/80 bg-zinc-950/40 backdrop-blur-md px-4 flex items-center justify-between sticky top-0 z-30">
+    <header className="h-16 border-b border-zinc-800/80 bg-zinc-950/40 backdrop-blur-md px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
       {/* Mobile Toggle & Title */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0">
         <button 
           onClick={() => setMobileOpen(true)}
-          className="md:hidden p-2 rounded-lg hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 transition-colors"
+          aria-label="Open menu"
+          title="Menu"
+          className="md:hidden shrink-0 p-2 rounded-lg hover:bg-zinc-900 text-zinc-400 hover:text-zinc-200 transition-colors"
         >
           <Menu className="h-5 w-5" />
         </button>
 
         {/* Breadcrumbs */}
-        <div className="flex items-center gap-1.5 text-sm select-none">
-          <span className="text-zinc-500 font-medium">{breadcrumbs.parent}</span>
-          <span className="text-zinc-600">/</span>
-          <span className="text-zinc-200 font-semibold capitalize">{breadcrumbs.child}</span>
+        <div className="flex items-center gap-1.5 text-sm select-none min-w-0">
+          <span className="hidden sm:inline text-zinc-500 font-medium truncate">{breadcrumbs.parent}</span>
+          <span className="hidden sm:inline text-zinc-600">/</span>
+          <span className="text-zinc-200 font-semibold capitalize truncate">{breadcrumbs.child}</span>
         </div>
       </div>
 
@@ -97,9 +99,9 @@ export default function Header({
       </div>
 
       {/* Right Side Actions */}
-      <div className="flex items-center gap-4">
+      <div className="flex flex-1 lg:flex-none items-center justify-end gap-2 sm:gap-4 min-w-0">
         {/* Search button for medium screens */}
-        <div className="lg:hidden relative flex items-center w-40 sm:w-56">
+        <div className="lg:hidden relative flex flex-1 items-center min-w-0 max-w-40 sm:max-w-56">
           <Search className="absolute left-2.5 h-3.5 w-3.5 text-zinc-500" />
           <input 
             type="text" 
@@ -112,7 +114,7 @@ export default function Header({
 
         {/* Quota limit tracker */}
         {!proMode && (
-          <div className="hidden sm:flex flex-col items-end gap-1">
+          <div className="hidden xl:flex flex-col items-end gap-1 shrink-0">
             <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
               <span className="font-semibold text-zinc-200">{itemCount}</span>
               <span>/</span>
@@ -128,23 +130,27 @@ export default function Header({
         )}
 
         {/* Primary action buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {/* New Collection button */}
           <button 
             onClick={onNewCollectionClick}
+            aria-label="New collection"
+            title="New collection"
             className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white rounded-lg text-xs font-medium transition-all shadow-sm"
           >
             <FolderPlus className="h-3.5 w-3.5 text-zinc-400" />
-            <span className="hidden sm:inline">New Collection</span>
+            <span className="hidden xl:inline">New Collection</span>
           </button>
 
           {/* New Item button */}
           <button 
             onClick={onNewItemClick}
+            aria-label="Add item"
+            title="Add item"
             className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition-all shadow-md shadow-blue-500/10 hover:shadow-blue-500/20 active:scale-[0.98]"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>Add Item</span>
+            <span className="hidden sm:inline">Add Item</span>
           </button>
         </div>
       </div>

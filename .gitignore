@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/.ui-check/
 
 # next.js
 /.next/
