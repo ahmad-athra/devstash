@@ -290,17 +290,18 @@ export default function ItemCard({
 
       {/* Card Footer tags and date */}
       <div className="flex items-center justify-between mt-3 pt-3 border-t border-zinc-800/20 text-[10px] text-zinc-500">
-        <div className="flex items-center gap-1 overflow-hidden max-w-[70%]">
+        <div className="flex items-center gap-1 min-w-0 overflow-hidden max-w-[70%]">
           {item.tags.slice(0, 2).map((tag) => (
             <span
               key={tag.id}
-              className="px-1.5 py-0.5 rounded-sm bg-zinc-800 text-zinc-400 font-mono tracking-wide"
+              title={`#${tag.name}`}
+              className="min-w-0 truncate px-1.5 py-0.5 rounded-sm bg-zinc-800 text-zinc-400 font-mono tracking-wide"
             >
               #{tag.name}
             </span>
           ))}
           {item.tags.length > 2 && (
-            <span className="px-1.5 py-0.5 rounded-sm bg-zinc-800/60 text-zinc-500 font-mono">
+            <span className="shrink-0 px-1.5 py-0.5 rounded-sm bg-zinc-800/60 text-zinc-500 font-mono">
               +{item.tags.length - 2}
             </span>
           )}
