@@ -100,12 +100,10 @@ For each issue, provide:
 **Code**:
 ```[language]
 [relevant code snippet]
-````
-
+```
 **Problem**: [Why this is an issue]
 **Fix**: [Specific solution with code example]
-
-```
+````
 
 ## Pre-Audit Checklist
 
@@ -133,4 +131,3 @@ End your report with:
 - Overall assessment (1-2 sentences)
 
 If no issues are found in a category, explicitly state "No issues found" rather than omitting the category.
-```

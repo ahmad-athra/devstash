@@ -5,7 +5,7 @@
    - If it's multiple words: Use it directly as an inline feature description and generate goals.
    - If empty: Return an error - "load" requires a spec filename or feature description.
 
-2. Update .gemini/current-feature.md:
+2. Update `context/current-feature.md`:
    - Update H1 heading to include feature name (e.g., `# Current Feature: Add Navbar`)
    - Write goals as bullet points under ## Goals
    - Write any additional notes/context under ## Notes

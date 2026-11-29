@@ -9,6 +9,6 @@
 
 4. Stage all changes in git.
 5. Commit with a descriptive message based on the feature.
-6. Push the branch to `devstash`.
+6. Push the branch to `origin`.
 7. Merge into `master`.
 8. Switch back to the `master` branch.

@@ -4,6 +4,8 @@ import React, { useMemo } from 'react';
 import { useDashboardContext, singularToPluralType } from '@/context/DashboardContext';
 import CollectionGrid from '@/components/dashboard/CollectionGrid';
 import ItemGrid from '@/components/dashboard/ItemGrid';
+import ItemCard from '@/components/dashboard/ItemCard';
+import CollectionCard from '@/components/dashboard/CollectionCard';
 import { 
   TrendingUp, 
   X, 
@@ -16,10 +18,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { MOCK_USER } from '@/lib/mockData';
-import { DynamicIcon } from '@/components/dashboard/DynamicIcon';
-import { getCollectionThemeColor } from '@/lib/utils';
 import Link from 'next/link';
-import { Item } from '@/types/dashboard';
 import {
   Breadcrumb,
   BreadcrumbList,
@@ -28,114 +27,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
-
-interface DashboardItemCardProps {
-  item: Item;
-  type: 'pinned' | 'favorite';
-  onSelect: () => void;
-  onToggleAction: (e: React.MouseEvent) => void;
-}
-
-const DashboardItemCard: React.FC<DashboardItemCardProps> = ({ 
-  item, 
-  type, 
-  onSelect, 
-  onToggleAction 
-}) => {
-  const typeColor = item.itemType.color;
-
-  return (
-    <>
-      {/* Laptop/Desktop Layout: Grid Card */}
-      <div 
-        onClick={onSelect}
-        style={{ borderLeftColor: typeColor }}
-        className="hidden lg:flex group bg-zinc-900/40 border border-zinc-800/80 border-l-[3.5px] rounded-r-xl rounded-l-md p-4 cursor-pointer hover:border-zinc-700/80 hover:bg-zinc-900/60 transition-all duration-300 flex-col justify-between min-h-[140px]"
-      >
-        <div className="space-y-1.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="p-1 rounded bg-zinc-800 text-[10px] uppercase font-mono tracking-wider font-semibold shrink-0" style={{ color: typeColor }}>
-                {item.itemType.name}
-              </span>
-              <h3 className="text-xs font-semibold text-zinc-200 group-hover:text-white transition-colors truncate">
-                {item.title}
-              </h3>
-            </div>
-            <span className="text-zinc-500 opacity-40 group-hover:opacity-100 transition-opacity">
-              <button 
-                onClick={onToggleAction}
-                className={`p-0.5 hover:bg-zinc-800 rounded transition-colors cursor-pointer ${type === 'pinned' ? 'text-blue-400' : 'text-amber-400'}`}
-              >
-                {type === 'pinned' ? (
-                  <Pin className="h-3 w-3 fill-blue-500/20" />
-                ) : (
-                  <Star className="h-3 w-3 fill-amber-500/20" />
-                )}
-              </button>
-            </span>
-          </div>
-          {item.description && (
-            <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
-              {item.description}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between mt-3 pt-2 border-t border-zinc-800/10 text-[9px] text-zinc-500 font-mono">
-          <span>#{item.tags[0]?.name || 'stash'}</span>
-          <span>
-            {new Date(item.createdAt).toLocaleDateString(undefined, { 
-              month: 'short', 
-              day: 'numeric' 
-            })}
-          </span>
-        </div>
-      </div>
-
-      {/* Mobile/Tablet Layout: Compact list-style card */}
-      <div 
-        onClick={onSelect}
-        className="flex lg:hidden group bg-zinc-900/25 border border-zinc-800/60 rounded-xl p-3.5 items-center justify-between gap-4 cursor-pointer hover:border-zinc-700/60 hover:bg-zinc-900/40 transition-all duration-300"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <span 
-            className="p-1.5 rounded-lg shrink-0 flex items-center justify-center border border-zinc-800 bg-zinc-900/60"
-            style={{ color: typeColor }}
-          >
-            <DynamicIcon name={item.itemType.icon} className="h-4 w-4" />
-          </span>
-          <div className="min-w-0 space-y-0.5">
-            <h3 className="text-xs font-semibold text-zinc-200 group-hover:text-white transition-colors truncate">
-              {item.title}
-            </h3>
-            {item.description && (
-              <p className="text-[10px] text-zinc-500 truncate max-w-[200px] sm:max-w-[400px]">
-                {item.description}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 shrink-0 text-[10px] text-zinc-500 font-mono">
-          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-zinc-800/40 border border-zinc-800/20 capitalize text-[9px] mr-1">
-            {item.itemType.name}
-          </span>
-          <button 
-            onClick={onToggleAction}
-            className={`p-1 hover:bg-zinc-800/80 rounded transition-colors cursor-pointer shrink-0 ${type === 'pinned' ? 'text-blue-400' : 'text-amber-400'}`}
-          >
-            {type === 'pinned' ? (
-              <Pin className="h-3.5 w-3.5 fill-blue-500/20" />
-            ) : (
-              <Star className="h-3.5 w-3.5 fill-amber-500/20" />
-            )}
-          </button>
-        </div>
-      </div>
-    </>
-  );
-};
 
 export default function DashboardClient() {
   const {
@@ -221,9 +112,9 @@ export default function DashboardClient() {
             {/* Items */}
             <button 
               onClick={() => setActiveFilter({ type: 'items' })}
-              className="text-left cursor-pointer group bg-zinc-900/30 border border-zinc-800/80 rounded-xl p-5 hover:border-zinc-700/80 hover:bg-zinc-900/45 transition-all duration-300 relative overflow-hidden focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+              className="text-left cursor-pointer group bg-zinc-900/30 border border-zinc-800/80 rounded-xl p-5 hover:border-blue-500/40 hover:bg-blue-950/20 hover:shadow-[0_8px_28px_-6px_rgba(59,130,246,0.25),inset_0_0_25px_-12px_rgba(59,130,246,0.2)] transition-all duration-300 relative overflow-hidden focus:outline-hidden focus:ring-1 focus:ring-blue-500"
             >
-              <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-full blur-2xl group-hover:bg-blue-500/10 transition-colors" />
+              <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-full blur-2xl group-hover:bg-blue-500/15 transition-colors" />
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-400 tracking-wide">Items</span>
                 <span className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
@@ -239,9 +130,9 @@ export default function DashboardClient() {
             {/* Collections */}
             <button 
               onClick={() => setActiveFilter({ type: 'collections' })}
-              className="text-left cursor-pointer group bg-zinc-900/30 border border-zinc-800/80 rounded-xl p-5 hover:border-zinc-700/80 hover:bg-zinc-900/45 transition-all duration-300 relative overflow-hidden focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
+              className="text-left cursor-pointer group bg-zinc-900/30 border border-zinc-800/80 rounded-xl p-5 hover:border-emerald-500/40 hover:bg-emerald-950/20 hover:shadow-[0_8px_28px_-6px_rgba(16,185,129,0.25),inset_0_0_25px_-12px_rgba(16,185,129,0.2)] transition-all duration-300 relative overflow-hidden focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
             >
-              <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-2xl group-hover:bg-emerald-500/10 transition-colors" />
+              <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-2xl group-hover:bg-emerald-500/15 transition-colors" />
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-400 tracking-wide">Collections</span>
                 <span className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
@@ -257,9 +148,9 @@ export default function DashboardClient() {
             {/* Favorite Items */}
             <button 
               onClick={() => setActiveFilter({ type: 'favorite_items' })}
-              className="text-left cursor-pointer group bg-zinc-900/30 border border-zinc-800/80 rounded-xl p-5 hover:border-zinc-700/80 hover:bg-zinc-900/45 transition-all duration-300 relative overflow-hidden focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+              className="text-left cursor-pointer group bg-zinc-900/30 border border-zinc-800/80 rounded-xl p-5 hover:border-amber-500/40 hover:bg-amber-950/20 hover:shadow-[0_8px_28px_-6px_rgba(245,158,11,0.25),inset_0_0_25px_-12px_rgba(245,158,11,0.2)] transition-all duration-300 relative overflow-hidden focus:outline-hidden focus:ring-1 focus:ring-amber-500"
             >
-              <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-full blur-2xl group-hover:bg-amber-500/10 transition-colors" />
+              <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-full blur-2xl group-hover:bg-amber-500/15 transition-colors" />
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-400 tracking-wide">Favorite Items</span>
                 <span className="p-2 rounded-lg bg-amber-500/10 text-amber-400">
@@ -275,9 +166,9 @@ export default function DashboardClient() {
             {/* Favorite Collections */}
             <button 
               onClick={() => setActiveFilter({ type: 'favorite_collections' })}
-              className="text-left cursor-pointer group bg-zinc-900/30 border border-zinc-800/80 rounded-xl p-5 hover:border-zinc-700/80 hover:bg-zinc-900/45 transition-all duration-300 relative overflow-hidden focus:outline-hidden focus:ring-1 focus:ring-pink-500"
+              className="text-left cursor-pointer group bg-zinc-900/30 border border-zinc-800/80 rounded-xl p-5 hover:border-pink-500/40 hover:bg-pink-950/20 hover:shadow-[0_8px_28px_-6px_rgba(236,72,153,0.25),inset_0_0_25px_-12px_rgba(236,72,153,0.2)] transition-all duration-300 relative overflow-hidden focus:outline-hidden focus:ring-1 focus:ring-pink-500"
             >
-              <div className="absolute top-0 right-0 w-24 h-24 bg-pink-500/5 rounded-full blur-2xl group-hover:bg-pink-500/10 transition-colors" />
+              <div className="absolute top-0 right-0 w-24 h-24 bg-pink-500/5 rounded-full blur-2xl group-hover:bg-pink-500/15 transition-colors" />
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-400 tracking-wide">Favorite Collections</span>
                 <span className="p-2 rounded-lg bg-pink-500/10 text-pink-400">
@@ -323,12 +214,13 @@ export default function DashboardClient() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
                     {pinnedItems.map((item) => (
-                      <DashboardItemCard
+                      <ItemCard
                         key={item.id}
                         item={item}
-                        type="pinned"
-                        onSelect={() => handleOpenItemDetailDrawer(item)}
-                        onToggleAction={(e) => handleToggleItemPin(item.id, e)}
+                        variant="dashboard"
+                        highlightAction="pinned"
+                        onSelect={handleOpenItemDetailDrawer}
+                        onTogglePin={handleToggleItemPin}
                       />
                     ))}
                   </div>
@@ -366,12 +258,13 @@ export default function DashboardClient() {
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
                     {favoriteItems.map((item) => (
-                      <DashboardItemCard
+                      <ItemCard
                         key={item.id}
                         item={item}
-                        type="favorite"
-                        onSelect={() => handleOpenItemDetailDrawer(item)}
-                        onToggleAction={(e) => handleToggleItemFavorite(item.id, e)}
+                        variant="dashboard"
+                        highlightAction="favorite"
+                        onSelect={handleOpenItemDetailDrawer}
+                        onToggleFavorite={handleToggleItemFavorite}
                       />
                     ))}
                   </div>
@@ -406,47 +299,14 @@ export default function DashboardClient() {
                 </div>
 
                 <div className="space-y-3">
-                  {recentItems.map((item) => {
-                    const typeColor = item.itemType.color;
-                    return (
-                      <div
-                        key={item.id}
-                        onClick={() => handleOpenItemDetailDrawer(item)}
-                        className="group bg-zinc-900/25 border border-zinc-800/60 rounded-xl p-3.5 flex items-center justify-between gap-4 cursor-pointer hover:border-zinc-700/60 hover:bg-zinc-900/40 transition-all duration-300"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span 
-                            className="p-1.5 rounded-lg shrink-0 flex items-center justify-center border border-zinc-800 bg-zinc-900/60"
-                            style={{ color: typeColor }}
-                          >
-                            <DynamicIcon name={item.itemType.icon} className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0 space-y-0.5">
-                            <h3 className="text-xs font-semibold text-zinc-200 group-hover:text-white transition-colors truncate">
-                              {item.title}
-                            </h3>
-                            {item.description && (
-                              <p className="text-[10px] text-zinc-500 truncate max-w-[350px] sm:max-w-[450px]">
-                                {item.description}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3 shrink-0 text-[10px] text-zinc-500 font-mono">
-                          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-zinc-800/40 border border-zinc-800/20 capitalize text-[9px]">
-                            {item.itemType.name}
-                          </span>
-                          <span>
-                            {new Date(item.createdAt).toLocaleDateString(undefined, {
-                              month: 'short',
-                              day: 'numeric'
-                            })}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {recentItems.map((item) => (
+                    <ItemCard
+                      key={item.id}
+                      item={item}
+                      variant="compact"
+                      onSelect={handleOpenItemDetailDrawer}
+                    />
+                  ))}
                 </div>
               </div>
 
@@ -474,31 +334,14 @@ export default function DashboardClient() {
                 </div>
 
                 <div className="space-y-3">
-                  {recentCollections.map((col) => {
-                    const typeColor = getCollectionThemeColor(col);
-                    return (
-                      <div
-                        key={col.id}
-                        onClick={() => handleSelectCollectionCard(col.id)}
-                        className="group bg-zinc-900/35 border border-zinc-800/70 rounded-xl p-4 cursor-pointer hover:border-zinc-700/80 hover:bg-zinc-900/55 transition-all duration-300 relative overflow-hidden"
-                      >
-                        <div className="absolute top-0 right-0 w-1.5 h-full" style={{ backgroundColor: typeColor }} />
-                        <div className="flex items-start justify-between gap-3 mb-1">
-                          <h3 className="text-xs font-semibold text-zinc-200 group-hover:text-white transition-colors truncate">
-                            {col.name}
-                          </h3>
-                          <span className="text-[9px] font-mono px-1.5 py-0.5 bg-zinc-800 text-zinc-400 border border-zinc-700/20 rounded shrink-0">
-                            {col.itemCount} items
-                          </span>
-                        </div>
-                        {col.description && (
-                          <p className="text-[10px] text-zinc-500 line-clamp-2 leading-relaxed">
-                            {col.description}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
+                  {recentCollections.map((col) => (
+                    <CollectionCard
+                      key={col.id}
+                      collection={col}
+                      variant="compact"
+                      onSelect={handleSelectCollectionCard}
+                    />
+                  ))}
                 </div>
               </div>
 
