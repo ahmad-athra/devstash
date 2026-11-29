@@ -6,11 +6,7 @@ Not Started
 
 ## Goals
 
-- [List your goals here]
-
 ## Notes
-
-- [Add any notes, constraints, or references here]
 
 ## History
 
@@ -35,3 +31,4 @@ Not Started
 - **Profile Page & Tier Limits**: Implemented a comprehensive `/profile` page to view account details, change passwords, and permanently delete accounts with strict phrase-based confirmation and farewell emails via Resend. Migrated tier limits (e.g., Free vs Pro) to a newly created Prisma model (`SystemTierLimit`) to allow future admin panel configuration. Computed and rendered dynamic real-time percentage progress bars for usage statistics depending on tier limits, displaying "∞" for unlimited capacities. Included a stylish responsive UI with a premium banner.
 - **Rate Limiting for Auth**: Integrated Upstash Redis (`@upstash/ratelimit` and `@upstash/redis`) with a reusable sliding-window rate limiting utility in `src/lib/rate-limit.ts` that extracts client IPs, supports composite IP + email keys, returns standardized HTTP 429 responses with `Retry-After` headers, and fails open if Upstash is unavailable. Protected `/api/auth/callback/credentials`, `/api/auth/register`, `/api/auth/forgot-password`, `/api/auth/reset-password`, and `/api/auth/verify/resend` (`/api/auth/resend-verification`), and integrated `sonner` toast error notifications across all authentication forms.
 - **GitHub OAuth Server Action**: Refactored GitHub OAuth sign-in in `SignInForm.tsx` to use a dedicated Server Action (`signInWithGithub` in `src/actions/auth.ts`) calling server-side `signIn("github", { redirectTo: "/dashboard" })` from `@/auth` in accordance with NextAuth v5 best practices.
+- **Items List View**: Extracted shared `ItemCard` (grid, dashboard, compact variants) and `CollectionCard` (grid, compact variants) components and reused them across `ItemGrid`, `CollectionGrid`, and the dashboard widgets, removing ~360 lines of duplicated markup. The `/items/[type]` grid now shows two columns from medium screens up with type-colored left borders, and unknown types return a 404. Card tints use `color-mix` on a `--card-color` variable instead of hex-suffix concatenation, and the copy button now awaits the clipboard write, shows success/error toasts, and cleans up its reset timer.
