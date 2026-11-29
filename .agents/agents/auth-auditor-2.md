@@ -1,7 +1,7 @@
 ---
 name: auth-auditor-2
 description: "Use this agent to audit all authentication-related code for security vulnerabilities. Focuses on areas NextAuth does NOT handle automatically such as password hashing, rate limiting, token security, email verification flows, and password reset flows."
-model: inherit
+model: pro
 tools:
   - view_file
   - grep_search

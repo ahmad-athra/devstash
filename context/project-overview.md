@@ -66,6 +66,7 @@ Developers keep their essentials scattered across too many tools:
 | **CSS**          | [Tailwind CSS v4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) | Design tokens via CSS variables        |
 | **Caching**      | [Redis](https://redis.io/) _(future consideration)_                               | Session cache, distributed locking     |
 | **Payments**     | [Stripe](https://stripe.com/)                                                     | Subscriptions (monthly / yearly)       |
+| **Testing**      | [Vitest](https://vitest.dev/)                                                     | Unit tests: server actions & utilities |
 
 ---
 

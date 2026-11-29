@@ -1,6 +1,6 @@
 # Complete Action
 
-1. Run a quick final review to make sure everything is complete.
+1. Run a quick final review to make sure everything is complete. `pnpm test` and `pnpm build` must both pass; if either fails, stop and fix it first.
 2. Reset `context/current-feature.md`:
    - Change the H1 back to `# Current Feature`
    - Clear the Goals and Notes sections

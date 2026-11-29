@@ -1,7 +1,7 @@
 ---
 name: feature
-description: Manage the current feature workflow (load a spec, start, review, explain, complete) using context/current-feature.md.
-argument-hint: "load <spec|description> | start | review | explain | complete"
+description: Manage the current feature workflow (load a spec, start, test, review, explain, complete) using context/current-feature.md.
+argument-hint: "load <spec|description> | start | test | review | explain | complete"
 disable-model-invocation: true
 ---
 
@@ -31,6 +31,7 @@ The first word is the action; anything after it is the action's parameter. Read 
 | ---------- | ----------------------------------------- | -------------------------------------------- |
 | `load`     | Load a feature spec or inline description | [actions/load.md](actions/load.md)           |
 | `start`    | Begin implementation, create branch       | [actions/start.md](actions/start.md)         |
+| `test`     | Write and run unit tests for the feature  | [actions/test.md](actions/test.md)           |
 | `review`   | Check goals met, code quality             | [actions/review.md](actions/review.md)       |
 | `explain`  | Document what changed and why             | [actions/explain.md](actions/explain.md)     |
 | `complete` | Commit, push, merge, reset                | [actions/complete.md](actions/complete.md)   |
