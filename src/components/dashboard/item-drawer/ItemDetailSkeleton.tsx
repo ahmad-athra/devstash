@@ -33,11 +33,6 @@ export default function ItemDetailSkeleton() {
           <div className={`${BLOCK} h-8 w-28 rounded-lg`} />
         </div>
       </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div className={`${BLOCK} h-14 rounded-lg`} />
-        <div className={`${BLOCK} h-14 rounded-lg`} />
-      </div>
     </div>
   );
 }

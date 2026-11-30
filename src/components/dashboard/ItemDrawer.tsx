@@ -6,6 +6,7 @@ import { Item } from '@/types/dashboard';
 import { useDashboardContext } from '@/context/DashboardContext';
 import { useItemDetail } from '@/hooks/use-item-detail';
 import { useLockBodyScroll } from '@/hooks/use-lock-body-scroll';
+import { isLocalItemId } from '@/lib/item-ids';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import ItemDrawerHeader from './item-drawer/ItemDrawerHeader';
 import ItemDetailView from './item-drawer/ItemDetailView';
@@ -24,8 +25,8 @@ interface ItemDrawerProps {
 
 const FORM_ID = 'item-drawer-form';
 
-// Items created in this session only exist in client state (ids from ItemForm), so there is nothing to fetch
-const isPersistedItem = (item: Item | null): item is Item => item !== null && !item.id.startsWith('item-');
+// Items created in this session only exist in client state, so there is nothing to fetch
+const isPersistedItem = (item: Item | null): item is Item => item !== null && !isLocalItemId(item.id);
 
 export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, proMode }: ItemDrawerProps) {
   const { items, itemTypes, confirmDialog, handleToggleItemFavorite, handleToggleItemPin } = useDashboardContext();

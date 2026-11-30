@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { X, Link as LinkIcon, UploadCloud, ChevronDown } from 'lucide-react';
 import { Item, ContentType, Tag, ItemType } from '@/types/dashboard';
 import { useDashboardContext } from '@/context/DashboardContext';
+import { createLocalItemId } from '@/lib/item-ids';
 import { DynamicIcon } from '../DynamicIcon';
 
 interface ItemFormProps {
@@ -89,7 +90,7 @@ export default function ItemForm({
     e.preventDefault();
     const selectedType = typeMap.get(itemTypeKey) ?? typeMap.get('snippet') ?? FALLBACK_ITEM_TYPE;
     onSubmit({
-      id: item?.id ?? `item-${Date.now()}`,
+      id: item?.id ?? createLocalItemId(),
       title,
       description,
       contentType,
