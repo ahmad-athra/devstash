@@ -229,11 +229,24 @@ async function main() {
         if (OPEN_DRAWER) {
           const card = page.locator('[data-item-card]:visible').first();
           if (await card.count()) {
+            // The drawer must fetch the full item on open (lists only carry card data)
+            const detailRequest = page
+              .waitForRequest((r) => /\/api\/items\/[^/?]+/.test(r.url()), { timeout: 5_000 })
+              .then(() => true)
+              .catch(() => false);
             await card.click();
             await page.locator('[data-slot="sheet-content"]').waitFor({ state: 'visible' });
             await page.locator('[aria-busy="true"]').waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {});
             await page.waitForTimeout(400); // let the slide-in transition finish
-            results.push(await captureScreen(page, `${name}-drawer`, viewportName, consoleErrors));
+            const drawerResult = await captureScreen(page, `${name}-drawer`, viewportName, consoleErrors);
+            if (!(await detailRequest)) {
+              drawerResult.findings.push({
+                check: 'drawer-fetch',
+                severity: 'error',
+                detail: 'Opening the item drawer made no /api/items/[id] request (full detail is not fetched on click)',
+              });
+            }
+            results.push(drawerResult);
             await page.keyboard.press('Escape');
             await page.locator('[data-slot="sheet-content"]').waitFor({ state: 'detached' }).catch(() => {});
           }
