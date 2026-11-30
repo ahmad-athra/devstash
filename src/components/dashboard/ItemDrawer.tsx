@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Save, AlertCircle } from 'lucide-react';
-import { Item } from '@/types/dashboard';
+import { Item, ItemSummary } from '@/types/dashboard';
 import { useDashboardContext } from '@/context/DashboardContext';
 import { useItemDetail } from '@/hooks/use-item-detail';
 import { useLockBodyScroll } from '@/hooks/use-lock-body-scroll';
@@ -16,7 +16,7 @@ import ItemMetaFooter from './item-drawer/ItemMetaFooter';
 
 interface ItemDrawerProps {
   isOpen: boolean;
-  item: Item | null; // null if creating a new item
+  item: ItemSummary | null; // card data of the opened item; null when creating a new item
   onClose: () => void;
   onSave: (item: Item, onSuccess?: () => void) => void;
   onDelete?: (id: string, onSuccess?: () => void) => void;
@@ -26,10 +26,18 @@ interface ItemDrawerProps {
 const FORM_ID = 'item-drawer-form';
 
 // Items created in this session only exist in client state, so there is nothing to fetch
-const isPersistedItem = (item: Item | null): item is Item => item !== null && !isLocalItemId(item.id);
+const isPersistedItem = (item: ItemSummary | null): item is ItemSummary => item !== null && !isLocalItemId(item.id);
 
 export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, proMode }: ItemDrawerProps) {
-  const { items, itemTypes, confirmDialog, handleToggleItemFavorite, handleToggleItemPin } = useDashboardContext();
+  const {
+    items,
+    itemTypes,
+    itemDetails,
+    cacheItemDetail,
+    confirmDialog,
+    handleToggleItemFavorite,
+    handleToggleItemPin,
+  } = useDashboardContext();
   const typeMap = useMemo(() => new Map(itemTypes.map((t) => [t.name.toLowerCase(), t])), [itemTypes]);
 
   // Focus the panel itself on open (not the first icon button, which would show a focus ring)
@@ -38,31 +46,40 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, pr
   const [formTypeKey, setFormTypeKey] = useState<string | null>(null);
   const [draftFlags, setDraftFlags] = useState({ isFavorite: false, isPinned: false });
 
-  const detail = useItemDetail(isOpen && isPersistedItem(item) ? item.id : null);
+  // Keep the newest copy in the cache: local edits are client-only, so they can be newer than the database
+  const handleDetailLoaded = useCallback(
+    (fetched: Item) => {
+      const current = itemDetails[fetched.id];
+      if (!current || fetched.updatedAt >= current.updatedAt) cacheItemDetail(fetched);
+    },
+    [itemDetails, cacheItemDetail]
+  );
+
+  const detail = useItemDetail(isOpen && isPersistedItem(item) ? item.id : null, handleDetailLoaded);
   useLockBodyScroll(isOpen);
 
   const isNew = item === null;
   const isEditing = isNew || editingId === item.id;
 
-  // Card data from context reflects local changes (favorite/pin toggles, edits);
-  // the fetched detail wins only when it is at least as recent.
-  const liveItem = item ? items.find((i) => i.id === item.id) ?? item : null;
-  const viewItem = useMemo<Item | null>(() => {
-    if (!liveItem) return null;
-    const fetched = detail.item;
-    const base = fetched && fetched.updatedAt >= liveItem.updatedAt ? fetched : liveItem;
-    return { ...base, isFavorite: liveItem.isFavorite, isPinned: liveItem.isPinned };
-  }, [liveItem, detail.item]);
+  // Card data (lists) reflects favorite / pin toggles; full detail comes from the cache or the fetch
+  const summary = item ? items.find((i) => i.id === item.id) ?? item : null;
+  const fullItem = item ? itemDetails[item.id] ?? detail.item : null;
+  const viewItem = useMemo<Item | null>(
+    () => (fullItem && summary ? { ...fullItem, isFavorite: summary.isFavorite, isPinned: summary.isPinned } : null),
+    [fullItem, summary]
+  );
+  // A local item without cached detail, or a failed fetch, can't be shown
+  const loadFailed = !viewItem && item !== null && (detail.error !== null || !isPersistedItem(item));
 
-  const isFavorite = viewItem ? viewItem.isFavorite : draftFlags.isFavorite;
-  const isPinned = viewItem ? viewItem.isPinned : draftFlags.isPinned;
+  const isFavorite = summary ? summary.isFavorite : draftFlags.isFavorite;
+  const isPinned = summary ? summary.isPinned : draftFlags.isPinned;
 
   const headerType =
     (isEditing && formTypeKey && typeMap.get(formTypeKey)) ||
-    viewItem?.itemType ||
+    summary?.itemType ||
     typeMap.get('snippet') ||
     FALLBACK_ITEM_TYPE;
-  const headerTitle = viewItem?.title ?? 'New DevStash Item';
+  const headerTitle = summary?.title ?? 'New DevStash Item';
 
   const resetDrawerState = () => {
     setEditingId(null);
@@ -78,7 +95,8 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, pr
   };
 
   const handleToggleEdit = () => {
-    if (!item) return;
+    // Editing starts from the full detail, never from card data
+    if (!item || (!viewItem && !isEditing)) return;
     setFormTypeKey(null);
     setEditingId(isEditing ? null : item.id);
   };
@@ -128,18 +146,19 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, pr
         />
       );
     }
-    if (detail.isLoading || !viewItem) return <ItemDetailSkeleton />;
-    return (
-      <>
-        {detail.error && (
-          <p className="flex items-center gap-2 mb-4 text-xs text-amber-400/90 bg-amber-500/5 border border-amber-500/20 rounded-lg px-3 py-2">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            Couldn&apos;t load the latest details. Showing saved card data.
-          </p>
-        )}
-        <ItemDetailView item={viewItem} proMode={proMode} />
-      </>
-    );
+    if (loadFailed) {
+      return (
+        <div role="alert" className="flex items-start gap-2.5 text-sm text-amber-300/90 bg-amber-500/5 border border-amber-500/20 rounded-xl px-4 py-3">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-medium">Couldn&apos;t load this item.</p>
+            <p className="text-xs text-amber-300/70">{detail.error ?? 'Its details are not available.'} Close the drawer and try again.</p>
+          </div>
+        </div>
+      );
+    }
+    if (!viewItem) return <ItemDetailSkeleton />;
+    return <ItemDetailView item={viewItem} proMode={proMode} />;
   };
 
   return (
@@ -167,6 +186,7 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, pr
           isPinned={isPinned}
           isEditing={isEditing && !isNew}
           canEditOrDelete={!isNew}
+          canEdit={viewItem !== null}
           onToggleFavorite={handleToggleFavorite}
           onTogglePin={handleTogglePin}
           onToggleEdit={handleToggleEdit}
@@ -176,7 +196,7 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, pr
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-5">{renderBody()}</div>
 
-        {!isEditing && viewItem && !detail.isLoading && (
+        {!isEditing && viewItem && (
           <ItemMetaFooter createdAt={viewItem.createdAt} updatedAt={viewItem.updatedAt} />
         )}
 

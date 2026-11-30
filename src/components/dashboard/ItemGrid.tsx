@@ -1,13 +1,13 @@
 'use client';
 
 import React from 'react';
-import { Item } from '@/types/dashboard';
+import { ItemSummary } from '@/types/dashboard';
 import { DynamicIcon } from './DynamicIcon';
 import ItemCard from './ItemCard';
 
 interface ItemGridProps {
-  items: Item[];
-  onItemSelect: (item: Item) => void;
+  items: ItemSummary[];
+  onItemSelect: (item: ItemSummary) => void;
   onToggleFavorite: (id: string, e: React.MouseEvent) => void;
   onTogglePin: (id: string, e: React.MouseEvent) => void;
 }

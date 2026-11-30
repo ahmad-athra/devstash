@@ -1,7 +1,9 @@
 'use client';
 
-import React, { createContext, useContext, useState, useMemo } from 'react';
-import { Item, Collection, ItemType } from '@/types/dashboard';
+import React, { createContext, useCallback, useContext, useRef, useState, useMemo } from 'react';
+import { Item, ItemSummary, Collection, ItemType } from '@/types/dashboard';
+import { toItemSummary } from '@/lib/utils';
+import { fetchItemDetail } from '@/lib/item-api';
 import { usePathname, useRouter, useParams, useSearchParams } from 'next/navigation';
 
 export const pluralToSingularType = (plural: string): string => {
@@ -55,8 +57,13 @@ export interface ConfirmDialogState {
 }
 
 interface DashboardContextType {
-  items: Item[];
-  setItems: React.Dispatch<React.SetStateAction<Item[]>>;
+  items: ItemSummary[];
+  setItems: React.Dispatch<React.SetStateAction<ItemSummary[]>>;
+
+  // Full item details loaded on demand (drawer, card copy) or created / edited locally
+  itemDetails: Record<string, Item>;
+  cacheItemDetail: (item: Item) => void;
+  loadItemDetail: (id: string) => Promise<Item>;
   collections: Collection[];
   setCollections: React.Dispatch<React.SetStateAction<Collection[]>>;
   itemTypes: ItemType[];
@@ -68,8 +75,8 @@ interface DashboardContextType {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   
-  selectedItem: Item | null;
-  setSelectedItem: (item: Item | null) => void;
+  selectedItem: ItemSummary | null;
+  setSelectedItem: (item: ItemSummary | null) => void;
   isDrawerOpen: boolean;
   setIsDrawerOpen: (open: boolean) => void;
   
@@ -97,14 +104,14 @@ interface DashboardContextType {
   handleToggleItemPin: (id: string, e: React.MouseEvent) => void;
   handleToggleCollectionFavorite: (id: string, e: React.MouseEvent) => void;
   handleOpenNewItemDrawer: () => void;
-  handleOpenItemDetailDrawer: (item: Item) => void;
+  handleOpenItemDetailDrawer: (item: ItemSummary) => void;
   handleSaveItem: (savedItem: Item, callback?: () => void) => void;
   handleDeleteItem: (id: string, callback?: () => void) => void;
   handleOpenNewCollectionModal: () => void;
   handleSaveCollection: (savedCol: Collection, callback?: () => void) => void;
   handleSelectCollectionCard: (id: string) => void;
   
-  filteredItems: Item[];
+  filteredItems: ItemSummary[];
   filteredCollections: Collection[];
 }
 
@@ -113,7 +120,7 @@ const DashboardContext = createContext<DashboardContextType | undefined>(undefin
 export const DashboardProvider: React.FC<{ 
   children: React.ReactNode; 
   initialCollections?: Collection[]; 
-  initialItems?: Item[];
+  initialItems?: ItemSummary[];
   initialItemTypes?: ItemType[];
 }> = ({ 
   children,
@@ -127,7 +134,31 @@ export const DashboardProvider: React.FC<{
   const searchParams = useSearchParams();
 
   // App dataset states
-  const [items, setItems] = useState<Item[]>(initialItems);
+  const [items, setItems] = useState<ItemSummary[]>(initialItems);
+
+  const [itemDetails, setItemDetails] = useState<Record<string, Item>>({});
+  // Mirror for async readers (loadItemDetail) so they never see a stale closure
+  const itemDetailsRef = useRef(itemDetails);
+
+  const cacheItemDetail = useCallback((item: Item) => {
+    itemDetailsRef.current = { ...itemDetailsRef.current, [item.id]: item };
+    setItemDetails(itemDetailsRef.current);
+  }, []);
+
+  const dropItemDetail = (id: string) => {
+    const next = { ...itemDetailsRef.current };
+    delete next[id];
+    itemDetailsRef.current = next;
+    setItemDetails(next);
+  };
+
+  const loadItemDetail = useCallback(async (id: string) => {
+    const cached = itemDetailsRef.current[id];
+    if (cached) return cached;
+    const item = await fetchItemDetail(id);
+    cacheItemDetail(item);
+    return item;
+  }, [cacheItemDetail]);
   const [collections, setCollections] = useState<Collection[]>(initialCollections);
   const [itemTypes, setItemTypes] = useState<ItemType[]>(initialItemTypes);
 
@@ -180,7 +211,7 @@ export const DashboardProvider: React.FC<{
   const [proMode, setProMode] = useState(true);
 
   // Drawer / Modals state
-  const [selectedItem, setSelectedItem] = useState<Item | null>(null);
+  const [selectedItem, setSelectedItem] = useState<ItemSummary | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   
   const [selectedCollection, setSelectedCollection] = useState<Collection | null>(null);
@@ -302,7 +333,7 @@ export const DashboardProvider: React.FC<{
     setIsDrawerOpen(true);
   };
 
-  const handleOpenItemDetailDrawer = (item: Item) => {
+  const handleOpenItemDetailDrawer = (item: ItemSummary) => {
     setSelectedItem(item);
     setIsDrawerOpen(true);
   };
@@ -317,12 +348,15 @@ export const DashboardProvider: React.FC<{
         : `Are you sure you want to save your edits to "${savedItem.title}"?`,
       confirmText: isNew ? 'Create' : 'Save',
       onConfirm: () => {
+        const summary = toItemSummary(savedItem);
+        const ref = { id: savedItem.id, itemType: savedItem.itemType };
+        cacheItemDetail(savedItem);
         setItems(prev => {
           const exists = prev.some(item => item.id === savedItem.id);
           if (exists) {
-            return prev.map(item => item.id === savedItem.id ? savedItem : item);
+            return prev.map(item => item.id === savedItem.id ? summary : item);
           } else {
-            return [savedItem, ...prev];
+            return [summary, ...prev];
           }
         });
 
@@ -336,7 +370,7 @@ export const DashboardProvider: React.FC<{
               return {
                 ...col,
                 itemCount: col.itemCount + 1,
-                items: [savedItem, ...col.items]
+                items: [ref, ...col.items]
               };
             } else if (!belongs && hasItem) {
               return {
@@ -347,7 +381,7 @@ export const DashboardProvider: React.FC<{
             } else if (belongs && hasItem) {
               return {
                 ...col,
-                items: col.items.map(i => i.id === savedItem.id ? savedItem : i)
+                items: col.items.map(i => i.id === savedItem.id ? ref : i)
               };
             }
             return col;
@@ -371,6 +405,7 @@ export const DashboardProvider: React.FC<{
       isDestructive: true,
       onConfirm: () => {
         setItems(prev => prev.filter(item => item.id !== id));
+        dropItemDetail(id);
         setCollections(prev => prev.map(col => ({
           ...col,
           items: col.items.filter(i => i.id !== id),
@@ -444,7 +479,8 @@ export const DashboardProvider: React.FC<{
       itemsFiltered = itemsFiltered.filter(item => 
         item.title.toLowerCase().includes(q) ||
         (item.description && item.description.toLowerCase().includes(q)) ||
-        (item.content && item.content.toLowerCase().includes(q)) ||
+        // Lists only carry a content preview; full-content search comes with server-side search
+        (item.contentPreview && item.contentPreview.toLowerCase().includes(q)) ||
         item.tags.some(tag => tag.name.toLowerCase().includes(q)) ||
         item.itemType.name.toLowerCase().includes(q)
       );
@@ -489,6 +525,9 @@ export const DashboardProvider: React.FC<{
       value={{
         items,
         setItems,
+        itemDetails,
+        cacheItemDetail,
+        loadItemDetail,
         collections,
         setCollections,
         itemTypes,

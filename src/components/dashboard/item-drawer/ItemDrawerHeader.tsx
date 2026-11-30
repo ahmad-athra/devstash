@@ -14,6 +14,8 @@ interface ItemDrawerHeaderProps {
   isEditing: boolean;
   /** Edit and Delete only apply to items that already exist */
   canEditOrDelete: boolean;
+  /** Edit needs the full item; false while it is still loading */
+  canEdit: boolean;
   onToggleFavorite: (e: React.MouseEvent) => void;
   onTogglePin: (e: React.MouseEvent) => void;
   onToggleEdit: () => void;
@@ -31,6 +33,7 @@ export default function ItemDrawerHeader({
   isPinned,
   isEditing,
   canEditOrDelete,
+  canEdit,
   onToggleFavorite,
   onTogglePin,
   onToggleEdit,
@@ -86,10 +89,11 @@ export default function ItemDrawerHeader({
             <button
               type="button"
               onClick={onToggleEdit}
+              disabled={!canEdit && !isEditing}
               aria-label={isEditing ? 'Stop editing' : 'Edit item'}
               aria-pressed={isEditing}
-              title={isEditing ? 'Stop editing' : 'Edit'}
-              className={`${ICON_BUTTON_CLASSES} ${isEditing ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900'}`}
+              title={isEditing ? 'Stop editing' : canEdit ? 'Edit' : 'Loading item…'}
+              className={`${ICON_BUTTON_CLASSES} disabled:opacity-40 disabled:cursor-not-allowed ${isEditing ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900'}`}
             >
               <Pencil className="h-4 w-4" />
             </button>

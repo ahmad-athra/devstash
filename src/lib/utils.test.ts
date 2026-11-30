@@ -4,8 +4,10 @@ import {
   getCollectionThemeColor,
   mapContentType,
   mapItem,
+  mapItemSummary,
   mapItemType,
   mapProOnly,
+  toItemSummary,
 } from "@/lib/utils";
 import { MOCK_ITEM_TYPES } from "@/lib/mockData";
 import type { Collection, Item } from "@/types/dashboard";
@@ -125,6 +127,141 @@ describe("mapItem", () => {
       createdAt: createdAt.toISOString(),
       updatedAt: updatedAt.toISOString(),
     });
+  });
+});
+
+describe("mapItemSummary", () => {
+  const createdAt = new Date("2026-02-01T10:00:00.000Z");
+  const updatedAt = new Date("2026-02-02T10:00:00.000Z");
+
+  function buildRow(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "item-1",
+      title: "useDebounce",
+      description: "A hook" as string | null,
+      contentType: "TEXT",
+      content: "const x = 1;" as string | null,
+      url: null as string | null,
+      fileName: null as string | null,
+      fileSize: null as number | null,
+      language: "typescript" as string | null,
+      isFavorite: true,
+      isPinned: false,
+      itemType: dbSnippetType,
+      tags: [{ tag: { id: "tag-1", name: "react" } }],
+      createdAt,
+      updatedAt,
+      ...overrides,
+    };
+  }
+
+  it("maps fields, flattens tags and serializes dates", () => {
+    const summary = mapItemSummary(buildRow());
+
+    expect(summary).toEqual({
+      id: "item-1",
+      title: "useDebounce",
+      description: "A hook",
+      contentType: "TEXT",
+      contentPreview: "const x = 1;",
+      url: undefined,
+      fileName: undefined,
+      fileSize: undefined,
+      language: "typescript",
+      isFavorite: true,
+      isPinned: false,
+      itemType: mapItemType(dbSnippetType),
+      tags: [{ id: "tag-1", name: "react" }],
+      createdAt: "2026-02-01T10:00:00.000Z",
+      updatedAt: "2026-02-02T10:00:00.000Z",
+    });
+  });
+
+  it("maps null optional fields to undefined", () => {
+    const summary = mapItemSummary(
+      buildRow({ description: null, language: null, content: null }),
+    );
+
+    expect(summary.description).toBeUndefined();
+    expect(summary.language).toBeUndefined();
+    expect(summary.contentPreview).toBeUndefined();
+  });
+
+  it("never exposes full content, fileUrl or collections", () => {
+    const summary = mapItemSummary(
+      buildRow({ fileUrl: "https://r2/file", collections: [{ collection: { id: "c", name: "n" } }] }),
+    ) as unknown as Record<string, unknown>;
+
+    expect(summary).not.toHaveProperty("content");
+    expect(summary).not.toHaveProperty("fileUrl");
+    expect(summary).not.toHaveProperty("collections");
+  });
+
+  it("truncates long TEXT content to 200 chars plus an ellipsis", () => {
+    const summary = mapItemSummary(buildRow({ content: "a".repeat(500) }));
+
+    expect(summary.contentPreview).toBe(`${"a".repeat(200)}…`);
+  });
+
+  it("keeps content of exactly 200 chars untouched", () => {
+    const content = "b".repeat(200);
+
+    expect(mapItemSummary(buildRow({ content })).contentPreview).toBe(content);
+  });
+
+  it("builds no preview for non-TEXT items but keeps url and file info", () => {
+    const link = mapItemSummary(
+      buildRow({ contentType: "URL", content: "ignored", url: "https://example.com" }),
+    );
+    const file = mapItemSummary(
+      buildRow({ contentType: "FILE", content: "ignored", fileName: "a.pdf", fileSize: 42 }),
+    );
+
+    expect(link.contentPreview).toBeUndefined();
+    expect(link.url).toBe("https://example.com");
+    expect(file.contentPreview).toBeUndefined();
+    expect(file.fileName).toBe("a.pdf");
+    expect(file.fileSize).toBe(42);
+  });
+});
+
+describe("toItemSummary", () => {
+  function buildItem(overrides: Partial<Item> = {}): Item {
+    return {
+      ...makeItem("snippet"),
+      content: "full content",
+      fileUrl: "https://r2/file",
+      collections: [{ id: "col-1", name: "Hooks" }],
+      ...overrides,
+    };
+  }
+
+  it("copies card fields and drops content, fileUrl and collections", () => {
+    const summary = toItemSummary(buildItem()) as unknown as Record<string, unknown>;
+
+    expect(summary).toMatchObject({
+      id: "item-snippet",
+      contentType: "TEXT",
+      contentPreview: "full content",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+    expect(summary).not.toHaveProperty("content");
+    expect(summary).not.toHaveProperty("fileUrl");
+    expect(summary).not.toHaveProperty("collections");
+  });
+
+  it("truncates long TEXT content", () => {
+    const summary = toItemSummary(buildItem({ content: "x".repeat(300) }));
+
+    expect(summary.contentPreview).toBe(`${"x".repeat(200)}…`);
+  });
+
+  it("has no preview for URL items or empty content", () => {
+    expect(
+      toItemSummary(buildItem({ contentType: "URL", url: "https://e.com" })).contentPreview,
+    ).toBeUndefined();
+    expect(toItemSummary(buildItem({ content: undefined })).contentPreview).toBeUndefined();
   });
 });
 
