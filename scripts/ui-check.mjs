@@ -2,7 +2,8 @@
 // UI check: signs in, visits pages at several viewport sizes (optionally opening the item drawer),
 // saves screenshots and flags common layout / UX problems.
 //
-// Usage:   pnpm ui:check [--pages dashboard,items/snippets] [--viewports mobile,tablet,desktop] [--no-drawer]
+// Usage:   pnpm ui:check [--pages dashboard,items/snippets] [--viewports mobile,tablet,desktop] [--no-drawer] [--signed-out]
+//          Use `home` (or an empty entry) for the landing page `/`.
 // Needs:   the dev server running (default http://localhost:3000) and Microsoft Edge or Google Chrome installed.
 // Env:     UI_CHECK_URL, UI_CHECK_EMAIL, UI_CHECK_PASSWORD, UI_CHECK_BROWSER (msedge | chrome)
 //          Defaults sign in as the seeded demo user (see prisma/seed.ts). Never point this at production.
@@ -30,11 +31,17 @@ const EMAIL = process.env.UI_CHECK_EMAIL ?? 'demo@devstash.io';
 const PASSWORD = process.env.UI_CHECK_PASSWORD ?? '12345678'; // public dev seed password
 const BROWSER = process.env.UI_CHECK_BROWSER ?? 'msedge';
 // Leading slash optional (Git Bash on Windows rewrites "/dashboard" into a file path; pass "dashboard" there)
-const PAGES = argValue('pages', 'dashboard,items/snippets')
-  .split(',')
-  .map((p) => p.trim().replace(/^\/+/, ''))
-  .filter(Boolean)
-  .map((p) => `/${p}`);
+const PAGES = [
+  ...new Set(
+    argValue('pages', 'dashboard,items/snippets')
+      .split(',')
+      .map((p) => p.trim().replace(/^\/+/, ''))
+      .map((p) => (p === 'home' ? '' : p))
+      .map((p) => `/${p}`)
+  ),
+];
+// Check pages as a visitor (no saved session), e.g. the landing and auth pages
+const SIGNED_OUT = args.includes('--signed-out');
 const VIEWPORT_NAMES = argValue('viewports', 'mobile,tablet,desktop').split(',').map((v) => v.trim());
 const OPEN_DRAWER = !args.includes('--no-drawer');
 
@@ -209,7 +216,7 @@ async function main() {
   const results = [];
 
   try {
-    const storageState = await ensureSession(browser);
+    const storageState = SIGNED_OUT ? undefined : await ensureSession(browser);
 
     for (const viewportName of VIEWPORT_NAMES) {
       const viewport = VIEWPORTS[viewportName];

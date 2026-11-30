@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Mail, Lock, User, Loader2, AlertCircle } from 'lucide-react';
+import PasswordStrengthMeter from './PasswordStrengthMeter';
 
 export default function RegisterForm() {
   const router = useRouter();
@@ -148,9 +149,11 @@ export default function RegisterForm() {
               onChange={(e) => setPassword(e.target.value)}
               disabled={loading}
               className="w-full bg-zinc-950/60 border border-zinc-800 focus:border-zinc-700/80 text-zinc-200 placeholder-zinc-600 pl-10 pr-4 py-2 rounded-lg text-sm transition-all focus:outline-hidden"
+              aria-describedby="password-strength"
               required
             />
           </div>
+          <PasswordStrengthMeter password={password} id="password-strength" />
         </div>
 
         <div className="space-y-1.5">

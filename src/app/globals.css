@@ -247,3 +247,115 @@ pre code {
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
 }
+
+/* ─── Landing page & auth ─────────────────────────────────────────── */
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem; /* sticky landing navbar */
+}
+
+/* Dot grid backdrop */
+.landing-dots {
+  background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.07) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Soft glow that follows the cursor; --spot-x / --spot-y are set by <Spotlight> */
+.landing-spotlight {
+  background: radial-gradient(
+    600px circle at var(--spot-x, 50%) var(--spot-y, -10%),
+    rgb(99 102 241 / 0.14),
+    transparent 60%
+  );
+}
+
+/* Border glow that follows the cursor inside a bento tile (--mx / --my set by <GlowCard>) */
+.landing-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(129 140 248 / 0.55), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.landing-glow:hover::before {
+  opacity: 1;
+}
+
+/* Animated gradient border (Pro pricing card) */
+.landing-gradient-border {
+  background: linear-gradient(
+    110deg,
+    var(--color-snippet),
+    var(--color-prompt),
+    var(--color-image),
+    var(--color-command),
+    var(--color-snippet)
+  );
+  background-size: 300% 100%;
+  animation: landing-shift 8s linear infinite;
+}
+
+@keyframes landing-shift {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+@keyframes landing-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.landing-float {
+  animation: landing-float 6s ease-in-out infinite;
+}
+
+/* Auth pages: soft focus glow on every input in the form surface */
+.auth-surface input:focus {
+  border-color: rgb(59 130 246 / 0.6);
+  box-shadow: 0 0 0 3px rgb(59 130 246 / 0.15);
+}
+
+/* "Continue with GitHub": a light sweep across the button on hover */
+.auth-github {
+  position: relative;
+  overflow: hidden;
+}
+.auth-github::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.08) 50%, transparent 70%);
+  transform: translateX(-100%);
+  transition: transform 0.6s ease;
+  pointer-events: none;
+}
+.auth-github:hover:not(:disabled)::after {
+  transform: translateX(100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .auth-github::after {
+    transition: none;
+  }
+  .landing-gradient-border,
+  .landing-float {
+    animation: none;
+  }
+}
