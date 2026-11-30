@@ -2,15 +2,17 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Item } from '@/types/dashboard';
+import { ItemSummary } from '@/types/dashboard';
+import { useDashboardContext } from '@/context/DashboardContext';
+import { copyTextWhenReady } from '@/lib/clipboard';
 import { DynamicIcon } from './DynamicIcon';
-import { Star, Pin, Copy, Check, ExternalLink, FileText, ImageIcon } from 'lucide-react';
+import { Star, Pin, Copy, Check, ExternalLink, FileText, ImageIcon, Loader2 } from 'lucide-react';
 
 export interface ItemCardProps {
-  item: Item;
+  item: ItemSummary;
   variant?: 'grid' | 'dashboard' | 'compact';
   highlightAction?: 'pinned' | 'favorite';
-  onSelect: (item: Item) => void;
+  onSelect: (item: ItemSummary) => void;
   onToggleFavorite?: (id: string, e: React.MouseEvent) => void;
   onTogglePin?: (id: string, e: React.MouseEvent) => void;
 }
@@ -34,7 +36,9 @@ export default function ItemCard({
   onToggleFavorite,
   onTogglePin,
 }: ItemCardProps) {
+  const { loadItemDetail } = useDashboardContext();
   const [isCopied, setIsCopied] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
   const typeColor = item.itemType.color;
   const cardStyle = {
     borderLeftColor: typeColor,
@@ -47,17 +51,30 @@ export default function ItemCard({
     return () => clearTimeout(timer);
   }, [isCopied]);
 
+  // Lists only carry a preview, so TEXT content is fetched (or read from the detail cache) on click
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const copyText = item.contentType === 'URL' ? item.url : item.content;
-    if (!copyText) return;
+    if (isCopying) return;
 
+    const text: Promise<string> =
+      item.contentType === 'URL'
+        ? Promise.resolve(item.url ?? '')
+        : loadItemDetail(item.id).then((detail) => detail.content ?? '');
+
+    setIsCopying(true);
     try {
-      await navigator.clipboard.writeText(copyText);
+      await copyTextWhenReady(
+        text.then((t) => {
+          if (!t) throw new Error('Nothing to copy');
+          return t;
+        })
+      );
       setIsCopied(true);
       toast.success('Copied to clipboard');
-    } catch {
-      toast.error('Could not copy to clipboard');
+    } catch (err) {
+      toast.error(err instanceof Error && err.message === 'Nothing to copy' ? 'Nothing to copy' : 'Could not copy to clipboard');
+    } finally {
+      setIsCopying(false);
     }
   };
 
@@ -259,8 +276,8 @@ export default function ItemCard({
 
         {/* Content Preview */}
         <div className="mt-2 text-xs font-mono rounded-lg overflow-hidden border border-zinc-800/40 bg-zinc-950/40 p-2.5 max-h-[70px] overflow-y-hidden text-zinc-300">
-          {item.contentType === 'TEXT' && item.content && (
-            <pre className="truncate">{item.content}</pre>
+          {item.contentType === 'TEXT' && item.contentPreview && (
+            <pre className="truncate">{item.contentPreview}</pre>
           )}
           {item.contentType === 'URL' && item.url && (
             <div className="flex items-center gap-1.5 text-emerald-400 truncate">
@@ -309,12 +326,21 @@ export default function ItemCard({
           {(item.contentType === 'TEXT' || item.contentType === 'URL') && (
             <button
               onClick={handleCopy}
+              disabled={isCopying}
+              aria-busy={isCopying}
+              aria-label={isCopied ? 'Copied' : 'Copy to clipboard'}
               className={`p-1.5 rounded-md hover:bg-zinc-800 hover:text-zinc-200 transition-colors shrink-0 ${
                 isCopied ? 'text-green-500' : 'text-zinc-500'
               }`}
               title={isCopied ? 'Copied!' : 'Copy to clipboard'}
             >
-              {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {isCopying ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : isCopied ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
             </button>
           )}
           <span className="text-zinc-600 font-mono shrink-0 select-none">

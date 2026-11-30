@@ -20,6 +20,9 @@ interface HeaderProps {
   itemCount: number;
 }
 
+// Lists only carry a content preview, so search can't look inside full content yet
+const SEARCH_SCOPE_HINT = "Searches titles, descriptions, tags, types and the start of each item's content";
+
 export default function Header({
   activeFilter,
   onNewItemClick,
@@ -88,7 +91,9 @@ export default function Header({
         <Search className="absolute left-3.5 h-4 w-4 text-zinc-500" />
         <input 
           type="text" 
-          placeholder="Search stashes, tags, content..."
+          placeholder="Search titles, tags, descriptions..."
+          title={SEARCH_SCOPE_HINT}
+          aria-label="Search items"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="w-full bg-zinc-900/60 border border-zinc-800 focus:border-zinc-700/80 text-zinc-200 placeholder-zinc-500 pl-10 pr-4 py-1.5 rounded-lg text-sm transition-all focus:outline-hidden"
@@ -106,6 +111,8 @@ export default function Header({
           <input 
             type="text" 
             placeholder="Search..."
+            title={SEARCH_SCOPE_HINT}
+            aria-label="Search items"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-zinc-900/60 border border-zinc-800 focus:border-zinc-700/80 text-zinc-200 placeholder-zinc-500 pl-8 pr-2 py-1 rounded-md text-xs transition-all focus:outline-hidden"

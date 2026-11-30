@@ -14,14 +14,15 @@ export interface Tag {
   name: string;
 }
 
-export interface Item {
+// Card / list data. Lists never carry full content; the drawer fetches `Item` on demand.
+export interface ItemSummary {
   id: string;
   title: string;
   description?: string;
   contentType: ContentType;
-  content?: string;
+  /** Start of the TEXT content (see createContentPreview), for the card preview */
+  contentPreview?: string;
   url?: string;
-  fileUrl?: string;
   fileName?: string;
   fileSize?: number;
   language?: string;
@@ -29,9 +30,21 @@ export interface Item {
   isPinned: boolean;
   itemType: ItemType;
   tags: Tag[];
-  collections: { id: string; name: string }[];
   createdAt: string;
   updatedAt: string;
+}
+
+// Full item detail, from GET /api/items/[id] (or a client-only item being created / edited)
+export interface Item extends Omit<ItemSummary, 'contentPreview'> {
+  content?: string;
+  fileUrl?: string;
+  collections: { id: string; name: string }[];
+}
+
+// What a collection needs to know about each of its items (colors, type icons, counts)
+export interface CollectionItemRef {
+  id: string;
+  itemType: ItemType;
 }
 
 export interface Collection {
@@ -41,7 +54,7 @@ export interface Collection {
   isFavorite: boolean;
   defaultTypeId?: string;
   itemCount: number;
-  items: Item[];
+  items: CollectionItemRef[];
   createdAt: string;
   updatedAt: string;
 }

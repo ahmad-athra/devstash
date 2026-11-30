@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
-import { Collection, Item, ItemType, ContentType } from "@/types/dashboard"
+import { Collection, Item, ItemSummary, ItemType, ContentType } from "@/types/dashboard"
+import { createContentPreview } from "@/lib/item-preview"
 import { MOCK_ITEM_TYPES } from "@/lib/mockData"
 
 export function cn(...inputs: ClassValue[]) {
@@ -129,3 +130,63 @@ export function mapItem(dbItem: DbItem): Item {
   };
 }
 
+// DB row shape selected by getItems (no full content in the result, no collections)
+export interface DbItemSummary {
+  id: string;
+  title: string;
+  description: string | null;
+  contentType: string;
+  content: string | null;
+  url: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  language: string | null;
+  isFavorite: boolean;
+  isPinned: boolean;
+  itemType: DbItemType;
+  tags: { tag: { id: string; name: string } }[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Helper to map a DB row to card / list data (content becomes a short preview)
+export function mapItemSummary(dbItem: DbItemSummary): ItemSummary {
+  return {
+    id: dbItem.id,
+    title: dbItem.title,
+    description: dbItem.description || undefined,
+    contentType: dbItem.contentType as ContentType,
+    contentPreview: dbItem.contentType === "TEXT" ? createContentPreview(dbItem.content) : undefined,
+    url: dbItem.url || undefined,
+    fileName: dbItem.fileName || undefined,
+    fileSize: dbItem.fileSize || undefined,
+    language: dbItem.language || undefined,
+    isFavorite: dbItem.isFavorite,
+    isPinned: dbItem.isPinned,
+    itemType: mapItemType(dbItem.itemType),
+    tags: dbItem.tags.map((t) => ({ id: t.tag.id, name: t.tag.name })),
+    createdAt: dbItem.createdAt.toISOString(),
+    updatedAt: dbItem.updatedAt.toISOString(),
+  };
+}
+
+// Card / list data for a full item (e.g. after a client-side create or edit)
+export function toItemSummary(item: Item): ItemSummary {
+  return {
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    contentType: item.contentType,
+    contentPreview: item.contentType === "TEXT" ? createContentPreview(item.content) : undefined,
+    url: item.url,
+    fileName: item.fileName,
+    fileSize: item.fileSize,
+    language: item.language,
+    isFavorite: item.isFavorite,
+    isPinned: item.isPinned,
+    itemType: item.itemType,
+    tags: item.tags,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+  };
+}

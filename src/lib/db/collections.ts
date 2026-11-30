@@ -1,5 +1,5 @@
 import { prisma } from '../prisma';
-import { Collection, ContentType } from '@/types/dashboard';
+import { Collection } from '@/types/dashboard';
 import { mapItemType } from '../utils';
 
 
@@ -34,12 +34,11 @@ export async function getCollections(userId?: string): Promise<Collection[]> {
       userId: targetUserId,
     },
     include: {
+      // Only what collection cards need per item: its id and type (colors, icons, counts)
       items: {
-        include: {
+        select: {
           item: {
-            include: {
-              itemType: true,
-            },
+            select: { id: true, itemType: true },
           },
         },
       },
@@ -50,29 +49,11 @@ export async function getCollections(userId?: string): Promise<Collection[]> {
   });
 
   return dbCollections.map((col) => {
-    const items = col.items.map((ci) => {
-      const dbItem = ci.item;
-      return {
-        id: dbItem.id,
-        title: dbItem.title,
-        description: dbItem.description || undefined,
-        contentType: dbItem.contentType as ContentType,
-        content: dbItem.content || undefined,
-        url: dbItem.url || undefined,
-        fileUrl: dbItem.fileUrl || undefined,
-        fileName: dbItem.fileName || undefined,
-        fileSize: dbItem.fileSize || undefined,
-        language: dbItem.language || undefined,
-        isFavorite: dbItem.isFavorite,
-        isPinned: dbItem.isPinned,
-        itemType: mapItemType(dbItem.itemType),
-        tags: [],
-        collections: [],
-        createdAt: dbItem.createdAt.toISOString(),
-        updatedAt: dbItem.updatedAt.toISOString(),
-      };
-    });
-    
+    const items = col.items.map((ci) => ({
+      id: ci.item.id,
+      itemType: mapItemType(ci.item.itemType),
+    }));
+
     // Resolve defaultTypeId cuid to 'type-name' format
     const defaultType = col.defaultTypeId ? typeMap.get(col.defaultTypeId) : null;
     const defaultTypeId = defaultType ? `type-${defaultType.name.toLowerCase()}` : undefined;

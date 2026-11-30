@@ -151,6 +151,63 @@ describe('getItems', () => {
     expect(prismaMock.item.findMany.mock.calls[0][0].where).toEqual({ userId: 'first-id' });
   });
 
+  it('queries with select (no include) and does not select collections or fileUrl', async () => {
+    prismaMock.item.findMany.mockResolvedValue([]);
+
+    await getItems('user-1');
+
+    const args = prismaMock.item.findMany.mock.calls[0][0];
+    expect(args.include).toBeUndefined();
+    expect(args.select).toBeDefined();
+    expect(args.select).not.toHaveProperty('collections');
+    expect(args.select).not.toHaveProperty('fileUrl');
+    expect(args.select).toMatchObject({
+      id: true,
+      title: true,
+      content: true,
+      itemType: true,
+      tags: { select: { tag: { select: { id: true, name: true } } } },
+    });
+  });
+
+  it('returns summaries with a preview and no content, fileUrl or collections', async () => {
+    prismaMock.item.findMany.mockResolvedValue([buildDbItem({ fileUrl: 'https://r2/x' })]);
+
+    const [item] = await getItems('user-1');
+
+    expect(item.contentPreview).toBe('export const x = 1;');
+    expect(item.tags).toEqual([{ id: 'tag-1', name: 'react' }]);
+    expect(item.createdAt).toBe('2026-11-01T10:00:00.000Z');
+    expect(item).not.toHaveProperty('content');
+    expect(item).not.toHaveProperty('fileUrl');
+    expect(item).not.toHaveProperty('collections');
+  });
+
+  it('truncates long TEXT content to 200 chars plus an ellipsis', async () => {
+    prismaMock.item.findMany.mockResolvedValue([buildDbItem({ content: 'z'.repeat(1000) })]);
+
+    const [item] = await getItems('user-1');
+
+    expect(item.contentPreview).toBe(`${'z'.repeat(200)}…`);
+  });
+
+  it('keeps url for URL items and gives them no preview', async () => {
+    prismaMock.item.findMany.mockResolvedValue([
+      buildDbItem({
+        contentType: 'URL',
+        content: null,
+        url: 'https://example.com',
+        itemType: { id: 'type-5', name: 'link', icon: 'Link', color: '#10b981', isSystem: true, userId: null },
+      }),
+    ]);
+
+    const [item] = await getItems('user-1');
+
+    expect(item.url).toBe('https://example.com');
+    expect(item.contentPreview).toBeUndefined();
+    expect(item.itemType.name).toBe('link');
+  });
+
   it('returns an empty array when no user exists', async () => {
     prismaMock.user.findUnique.mockResolvedValue(null);
     prismaMock.user.findFirst.mockResolvedValue(null);

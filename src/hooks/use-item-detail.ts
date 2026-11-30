@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Item } from '@/types/dashboard';
+import { fetchItemDetail } from '@/lib/item-api';
 
 interface ItemDetailResult {
   id: string;
@@ -17,23 +18,24 @@ export interface UseItemDetail {
 
 // Fetches an item's full detail from /api/items/[id]. Pass null to skip fetching.
 // The result is keyed by id, so a stale response is never shown for a different item.
-export function useItemDetail(id: string | null): UseItemDetail {
+// `onLoaded` runs with each successful response (e.g. to cache it).
+export function useItemDetail(id: string | null, onLoaded?: (item: Item) => void): UseItemDetail {
   const [result, setResult] = useState<ItemDetailResult | null>(null);
+  const onLoadedRef = useRef(onLoaded);
+  useEffect(() => {
+    onLoadedRef.current = onLoaded;
+  }, [onLoaded]);
 
   useEffect(() => {
     if (!id) return;
 
     const controller = new AbortController();
 
-    fetch(`/api/items/${encodeURIComponent(id)}`, { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) {
-          const body: { error?: string } | null = await res.json().catch(() => null);
-          throw new Error(body?.error ?? `Request failed (${res.status})`);
-        }
-        return (await res.json()) as Item;
+    fetchItemDetail(id, controller.signal)
+      .then((item) => {
+        setResult({ id, item, error: null });
+        onLoadedRef.current?.(item);
       })
-      .then((item) => setResult({ id, item, error: null }))
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setResult({

@@ -1,9 +1,29 @@
 import { prisma } from '../prisma';
-import { Item } from '@/types/dashboard';
-import { mapItem } from '../utils';
+import { Item, ItemSummary } from '@/types/dashboard';
+import { mapItem, mapItemSummary } from '../utils';
 
-// Fetch all items for the specified user (or default demo user) from the database
-export async function getItems(userId?: string): Promise<Item[]> {
+// Fields a card needs. `content` is only read to build the preview on the server;
+// the full text never reaches the browser from list queries.
+const ITEM_SUMMARY_SELECT = {
+  id: true,
+  title: true,
+  description: true,
+  contentType: true,
+  content: true,
+  url: true,
+  fileName: true,
+  fileSize: true,
+  language: true,
+  isFavorite: true,
+  isPinned: true,
+  createdAt: true,
+  updatedAt: true,
+  itemType: true,
+  tags: { select: { tag: { select: { id: true, name: true } } } },
+} as const;
+
+// Fetch card data for all items of the specified user (or default demo user)
+export async function getItems(userId?: string): Promise<ItemSummary[]> {
   let targetUserId = userId;
 
   if (!targetUserId) {
@@ -28,25 +48,13 @@ export async function getItems(userId?: string): Promise<Item[]> {
     where: {
       userId: targetUserId,
     },
-    include: {
-      itemType: true,
-      tags: {
-        include: {
-          tag: true,
-        },
-      },
-      collections: {
-        include: {
-          collection: true,
-        },
-      },
-    },
+    select: ITEM_SUMMARY_SELECT,
     orderBy: {
       createdAt: 'desc',
     },
   });
 
-  return dbItems.map(mapItem);
+  return dbItems.map(mapItemSummary);
 }
 
 // Fetch one item with its full detail, scoped to its owner.
