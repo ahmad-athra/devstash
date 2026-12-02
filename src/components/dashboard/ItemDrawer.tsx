@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Save, AlertCircle } from 'lucide-react';
 import { Item, ItemSummary } from '@/types/dashboard';
-import { updateItem, type ItemFieldErrors } from '@/actions/items';
+import { deleteItem, updateItem, type ItemFieldErrors } from '@/actions/items';
 import { useDashboardContext } from '@/context/DashboardContext';
 import { useItemDetail } from '@/hooks/use-item-detail';
 import { useLockBodyScroll } from '@/hooks/use-lock-body-scroll';
@@ -22,6 +22,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import ItemDrawerHeader from './item-drawer/ItemDrawerHeader';
 import ItemDetailView from './item-drawer/ItemDetailView';
 import ItemDetailSkeleton from './item-drawer/ItemDetailSkeleton';
+import DeleteItemDialog from './item-drawer/DeleteItemDialog';
 import ItemEditForm from './item-drawer/ItemEditForm';
 import ItemForm, { FALLBACK_ITEM_TYPE } from './item-drawer/ItemForm';
 import ItemMetaFooter from './item-drawer/ItemMetaFooter';
@@ -31,7 +32,6 @@ interface ItemDrawerProps {
   item: ItemSummary | null; // card data of the opened item; null when creating a new item
   onClose: () => void;
   onSave: (item: Item, onSuccess?: () => void) => void;
-  onDelete?: (id: string, onSuccess?: () => void) => void;
   proMode: boolean;
 }
 
@@ -57,7 +57,7 @@ function applyDraftLocally(item: Item, draft: ItemDraft): Item {
   };
 }
 
-export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, proMode }: ItemDrawerProps) {
+export default function ItemDrawer({ isOpen, item, onClose, onSave, proMode }: ItemDrawerProps) {
   const router = useRouter();
   const {
     items,
@@ -65,6 +65,7 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, pr
     itemTypes,
     itemDetails,
     cacheItemDetail,
+    removeItem,
     confirmDialog,
     handleToggleItemFavorite,
     handleToggleItemPin,
@@ -79,6 +80,8 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, pr
   const [draft, setDraft] = useState<ItemDraft | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ItemFieldErrors>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Keep the newest copy in the cache: local edits are client-only, so they can be newer than the database
   const handleDetailLoaded = useCallback(
@@ -132,8 +135,8 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, pr
   };
 
   const handleClose = () => {
-    // The confirmation modal sits on top of the drawer; let it handle Escape / clicks itself
-    if (confirmDialog) return;
+    // Confirmation dialogs sit on top of the drawer; let them handle Escape / clicks themselves
+    if (confirmDialog || isDeleteDialogOpen) return;
     resetDrawerState();
     onClose();
   };
@@ -192,8 +195,38 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, pr
     else setDraftFlags((f) => ({ ...f, isPinned: !f.isPinned }));
   };
 
-  const handleDelete = () => {
-    if (item && onDelete) onDelete(item.id, handleClose);
+  const finishDelete = (id: string, title: string) => {
+    setIsDeleteDialogOpen(false);
+    resetDrawerState();
+    onClose();
+    removeItem(id);
+    toast.success(`Deleted "${title}"`);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!item || isDeleting) return;
+    const { id, title } = item;
+
+    // Never saved to the database: removing it from client state is the whole delete
+    if (!isPersistedItem(item)) {
+      finishDelete(id, title);
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      const result = await deleteItem(id);
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+      finishDelete(id, title);
+      router.refresh();
+    } catch {
+      toast.error('Could not delete the item. Please try again.');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleCreate = (created: Item) => {
@@ -243,68 +276,81 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, onDelete, pr
   };
 
   return (
-    <Sheet
-      open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) handleClose();
-      }}
-      // Non-modal so the app's ConfirmationModal (favorite / pin / delete) stays clickable on top
-      modal={false}
-      disablePointerDismissal
-    >
-      <SheetContent
-        ref={contentRef}
-        initialFocus={contentRef}
-        side="right"
-        showCloseButton={false}
-        overlayProps={{ onClick: handleClose }}
-        className="bg-[#0f0f12] border-zinc-800 text-zinc-200"
+    <>
+      <Sheet
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) handleClose();
+        }}
+        // Non-modal so the app's ConfirmationModal (favorite / pin / delete) stays clickable on top
+        modal={false}
+        disablePointerDismissal
       >
-        <ItemDrawerHeader
-          itemType={headerType}
-          title={headerTitle}
-          isFavorite={isFavorite}
-          isPinned={isPinned}
-          isEditing={isEditing}
-          canEditOrDelete={!isNew}
-          canEdit={viewItem !== null}
-          onToggleFavorite={handleToggleFavorite}
-          onTogglePin={handleTogglePin}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-          onClose={handleClose}
-          editFormId={EDIT_FORM_ID}
-          canSave={editDraft !== null && editDraft.title.trim() !== ''}
-          isSaving={isSaving}
-          onCancelEdit={exitEditMode}
+        <SheetContent
+          ref={contentRef}
+          initialFocus={contentRef}
+          side="right"
+          showCloseButton={false}
+          overlayProps={{ onClick: handleClose }}
+          className="bg-[#0f0f12] border-zinc-800 text-zinc-200"
+        >
+          <ItemDrawerHeader
+            itemType={headerType}
+            title={headerTitle}
+            isFavorite={isFavorite}
+            isPinned={isPinned}
+            isEditing={isEditing}
+            canEditOrDelete={!isNew}
+            canEdit={viewItem !== null}
+            onToggleFavorite={handleToggleFavorite}
+            onTogglePin={handleTogglePin}
+            onEdit={handleEdit}
+            onDelete={() => setIsDeleteDialogOpen(true)}
+            onClose={handleClose}
+            editFormId={EDIT_FORM_ID}
+            canSave={editDraft !== null && editDraft.title.trim() !== ''}
+            isSaving={isSaving}
+            onCancelEdit={exitEditMode}
+          />
+
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5">{renderBody()}</div>
+
+          {!isNew && viewItem && (
+            <ItemMetaFooter createdAt={viewItem.createdAt} updatedAt={viewItem.updatedAt} />
+          )}
+
+          {isNew && (
+            <div className="px-4 sm:px-5 py-4 border-t border-zinc-800/80 bg-zinc-950/20 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleClose}
+                className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 rounded-xl text-xs font-semibold transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form={CREATE_FORM_ID}
+                className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition-all shadow-md shadow-blue-500/10 hover:shadow-blue-500/20 active:scale-[0.98]"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>Create Item</span>
+              </button>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      {/* Outside the Sheet so it isn't a nested dialog (nested dialogs render no backdrop) */}
+      {item && (
+        <DeleteItemDialog
+          open={isDeleteDialogOpen}
+          itemTitle={summary?.title ?? item.title}
+          isDeleting={isDeleting}
+          onOpenChange={setIsDeleteDialogOpen}
+          onConfirm={handleConfirmDelete}
         />
-
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">{renderBody()}</div>
-
-        {!isNew && viewItem && (
-          <ItemMetaFooter createdAt={viewItem.createdAt} updatedAt={viewItem.updatedAt} />
-        )}
-
-        {isNew && (
-          <div className="px-4 sm:px-5 py-4 border-t border-zinc-800/80 bg-zinc-950/20 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 rounded-xl text-xs font-semibold transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form={CREATE_FORM_ID}
-              className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition-all shadow-md shadow-blue-500/10 hover:shadow-blue-500/20 active:scale-[0.98]"
-            >
-              <Save className="h-3.5 w-3.5" />
-              <span>Create Item</span>
-            </button>
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+      )}
+    </>
   );
 }

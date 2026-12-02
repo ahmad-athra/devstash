@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const prismaMock = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), findFirst: vi.fn() },
-  item: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+  item: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
   $transaction: vi.fn(),
 }));
 
 vi.mock('../prisma', () => ({ prisma: prismaMock }));
 
-import { getItems, getItemById, updateItem } from './items';
+import { getItems, getItemById, updateItem, deleteItem } from './items';
 
 function buildDbItem(overrides: Record<string, unknown> = {}) {
   return {
@@ -283,5 +283,26 @@ describe('getItems', () => {
 
     await expect(getItems()).resolves.toEqual([]);
     expect(prismaMock.item.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('deleteItem', () => {
+  it('deletes only the item owned by the user and returns true', async () => {
+    prismaMock.item.deleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(deleteItem('item-1', 'user-1')).resolves.toBe(true);
+    expect(prismaMock.item.deleteMany).toHaveBeenCalledWith({ where: { id: 'item-1', userId: 'user-1' } });
+  });
+
+  it('returns false when the item is missing or belongs to someone else', async () => {
+    prismaMock.item.deleteMany.mockResolvedValue({ count: 0 });
+
+    await expect(deleteItem('item-1', 'other-user')).resolves.toBe(false);
+  });
+
+  it('propagates database errors', async () => {
+    prismaMock.item.deleteMany.mockRejectedValue(new Error('db down'));
+
+    await expect(deleteItem('item-1', 'user-1')).rejects.toThrow('db down');
   });
 });
