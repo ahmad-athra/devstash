@@ -7,11 +7,7 @@ import { cn } from '@/lib/utils';
 
 const TRUST = ['Free forever plan', 'No credit card', 'Open source stack'];
 
-interface HeroProps {
-  isSignedIn: boolean;
-}
-
-export default function Hero({ isSignedIn }: HeroProps) {
+export default function Hero() {
   return (
     <Spotlight className="overflow-hidden">
       <div aria-hidden="true" className="landing-dots pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]" />
@@ -46,10 +42,10 @@ export default function Hero({ isSignedIn }: HeroProps) {
 
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row lg:justify-start">
             <Link
-              href={isSignedIn ? '/dashboard' : '/register'}
+              href="/register"
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 sm:w-auto"
             >
-              {isSignedIn ? 'Open dashboard' : 'Get started free'}
+              Get started free
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <a

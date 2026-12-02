@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Menu, ArrowRight } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { BrandMark } from './BrandMark';
@@ -15,34 +15,12 @@ export const NAV_LINKS = [
   { href: '#faq', label: 'FAQ' },
 ];
 
-interface LandingNavbarProps {
-  isSignedIn: boolean;
-  userInitials?: string;
-}
-
 const PRIMARY_BTN =
   'inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-semibold text-white shadow-md shadow-blue-500/20 transition-colors hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400';
 const GHOST_BTN =
   'inline-flex items-center justify-center rounded-lg px-3.5 py-2 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-800/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500';
 
-function AuthActions({ isSignedIn, userInitials, stacked = false }: LandingNavbarProps & { stacked?: boolean }) {
-  if (isSignedIn) {
-    return (
-      <div className={cn('flex items-center gap-2.5', stacked && 'flex-col items-stretch')}>
-        <Link href="/dashboard" className={PRIMARY_BTN}>
-          Open dashboard <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-        {userInitials && !stacked && (
-          <span
-            aria-hidden="true"
-            className="flex size-8 items-center justify-center rounded-full bg-linear-to-br from-blue-600 to-purple-600 text-xs font-bold text-white"
-          >
-            {userInitials}
-          </span>
-        )}
-      </div>
-    );
-  }
+function AuthActions({ stacked = false }: { stacked?: boolean }) {
   return (
     <div className={cn('flex items-center gap-2', stacked && 'flex-col items-stretch')}>
       <Link href="/sign-in" className={GHOST_BTN}>
@@ -55,7 +33,7 @@ function AuthActions({ isSignedIn, userInitials, stacked = false }: LandingNavba
   );
 }
 
-export default function LandingNavbar(props: LandingNavbarProps) {
+export default function LandingNavbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -97,7 +75,7 @@ export default function LandingNavbar(props: LandingNavbarProps) {
         </ul>
 
         <div className="hidden md:block">
-          <AuthActions {...props} />
+          <AuthActions />
         </div>
 
         <button
@@ -130,7 +108,7 @@ export default function LandingNavbar(props: LandingNavbarProps) {
             ))}
           </ul>
           <div className="mt-8">
-            <AuthActions {...props} stacked />
+            <AuthActions stacked />
           </div>
         </SheetContent>
       </Sheet>

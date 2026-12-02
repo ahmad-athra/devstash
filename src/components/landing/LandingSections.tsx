@@ -116,7 +116,7 @@ export function FaqSection() {
   );
 }
 
-export function FinalCta({ isSignedIn }: { isSignedIn: boolean }) {
+export function FinalCta() {
   return (
     <section aria-labelledby="cta-title" className="px-4 pb-20 sm:px-6 sm:pb-28">
       <Reveal className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl border border-zinc-800 bg-linear-to-br from-blue-950/60 via-zinc-950 to-purple-950/50 px-6 py-14 text-center sm:px-12 sm:py-20">
@@ -126,10 +126,10 @@ export function FinalCta({ isSignedIn }: { isSignedIn: boolean }) {
         </h2>
         <p className="relative mx-auto mt-4 max-w-xl text-zinc-400">Set up your stash in under a minute. Free forever, no credit card.</p>
         <Link
-          href={isSignedIn ? '/dashboard' : '/register'}
+          href="/register"
           className="relative mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
         >
-          {isSignedIn ? 'Open dashboard' : 'Get started free'}
+          Get started free
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </Reveal>
