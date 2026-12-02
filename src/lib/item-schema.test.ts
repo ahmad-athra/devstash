@@ -5,6 +5,7 @@ import {
   getEditableFields,
   createItemDraft,
   buildUpdatePayload,
+  itemIdSchema,
   type ItemDraft,
 } from './item-schema';
 
@@ -195,5 +196,21 @@ describe('buildUpdatePayload', () => {
       'tags',
       'title',
     ]);
+  });
+});
+
+describe('itemIdSchema', () => {
+  it('accepts and trims a normal id', () => {
+    expect(itemIdSchema.parse('  cm1abc123  ')).toBe('cm1abc123');
+  });
+
+  it('rejects empty and whitespace-only ids', () => {
+    expect(itemIdSchema.safeParse('').success).toBe(false);
+    expect(itemIdSchema.safeParse('   ').success).toBe(false);
+  });
+
+  it('rejects ids longer than 64 characters', () => {
+    expect(itemIdSchema.safeParse('x'.repeat(65)).success).toBe(false);
+    expect(itemIdSchema.safeParse('x'.repeat(64)).success).toBe(true);
   });
 });

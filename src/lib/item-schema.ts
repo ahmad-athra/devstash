@@ -93,3 +93,6 @@ export function buildUpdatePayload(typeName: string, draft: ItemDraft): UpdateIt
     ...(fields.url && { url: draft.url }),
   };
 }
+
+// Item ids are cuids; anything empty or absurdly long is rejected before hitting the database
+export const itemIdSchema = z.string().trim().min(1, 'Item id is required').max(64, 'Invalid item id');

@@ -264,6 +264,26 @@ async function main() {
               await page.getByRole('button', { name: 'Cancel' }).click().catch(() => {});
             }
 
+            // Delete confirmation: open it, screenshot, then Escape must close only the dialog (nothing is deleted)
+            const deleteButton = page.locator('[data-slot="sheet-content"] button[aria-label="Delete item"]');
+            if (await deleteButton.isVisible().catch(() => false)) {
+              await deleteButton.click();
+              const dialog = page.locator('[data-slot="alert-dialog-content"]');
+              await dialog.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
+              await page.waitForTimeout(200);
+              const dialogResult = await captureScreen(page, `${name}-drawer-delete`, viewportName, consoleErrors);
+              await page.keyboard.press('Escape');
+              await dialog.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {});
+              if (!(await page.locator('[data-slot="sheet-content"]').isVisible())) {
+                dialogResult.findings.push({
+                  check: 'dialog-escape',
+                  severity: 'error',
+                  detail: 'Escape in the delete confirmation also closed the item drawer',
+                });
+              }
+              results.push(dialogResult);
+            }
+
             await page.keyboard.press('Escape');
             await page.locator('[data-slot="sheet-content"]').waitFor({ state: 'detached' }).catch(() => {});
           }

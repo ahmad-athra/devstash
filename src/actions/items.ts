@@ -1,8 +1,8 @@
 "use server";
 
 import { auth } from "@/auth";
-import { updateItem as updateItemQuery } from "@/lib/db/items";
-import { updateItemSchema, type UpdateItemInput } from "@/lib/item-schema";
+import { deleteItem as deleteItemQuery, updateItem as updateItemQuery } from "@/lib/db/items";
+import { itemIdSchema, updateItemSchema, type UpdateItemInput } from "@/lib/item-schema";
 import type { Item } from "@/types/dashboard";
 
 export type ItemFieldErrors = Partial<Record<keyof UpdateItemInput, string[]>>;
@@ -43,5 +43,35 @@ export async function updateItem(itemId: string, data: UpdateItemInput): Promise
   } catch (error) {
     console.error("[ITEM_UPDATE]", error);
     return { success: false, error: "Could not save the item. Please try again." };
+  }
+}
+
+export type DeleteItemResult =
+  | { success: true; data: { id: string }; error?: undefined }
+  | { success: false; data?: undefined; error: string };
+
+export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
+      return { success: false, error: "You must be signed in to delete items" };
+    }
+
+    const parsedId = itemIdSchema.safeParse(itemId);
+    if (!parsedId.success) {
+      return { success: false, error: parsedId.error.issues[0]?.message ?? "Invalid item id" };
+    }
+
+    // Scoped by owner: a missing item and someone else's item look the same
+    const deleted = await deleteItemQuery(parsedId.data, userId);
+    if (!deleted) {
+      return { success: false, error: "Item not found" };
+    }
+
+    return { success: true, data: { id: parsedId.data } };
+  } catch (error) {
+    console.error("[ITEM_DELETE]", error);
+    return { success: false, error: "Could not delete the item. Please try again." };
   }
 }

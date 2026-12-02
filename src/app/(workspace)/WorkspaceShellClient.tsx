@@ -27,7 +27,6 @@ export default function WorkspaceShellClient({ children }: { children: React.Rea
     isDrawerOpen,
     setIsDrawerOpen,
     handleSaveItem,
-    handleDeleteItem,
     isCollectionModalOpen,
     setIsCollectionModalOpen,
     handleSaveCollection,
@@ -74,7 +73,6 @@ export default function WorkspaceShellClient({ children }: { children: React.Rea
         item={selectedItem}
         onClose={() => setIsDrawerOpen(false)}
         onSave={handleSaveItem}
-        onDelete={handleDeleteItem}
         proMode={proMode}
       />
 

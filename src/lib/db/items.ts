@@ -75,6 +75,13 @@ export async function getItemById(id: string, userId: string): Promise<Item | nu
   return dbItem ? mapItem(dbItem) : null;
 }
 
+// Permanently delete an item, scoped to its owner. Tag and collection links go with it
+// (cascade). Returns false when the item doesn't exist or belongs to another user.
+export async function deleteItem(id: string, userId: string): Promise<boolean> {
+  const { count } = await prisma.item.deleteMany({ where: { id, userId } });
+  return count > 0;
+}
+
 // Update an item's editable fields and replace its tags, scoped to its owner.
 // Optional fields left undefined are not touched. Returns the updated detail,
 // or null when the item doesn't exist or belongs to another user.

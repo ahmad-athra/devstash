@@ -106,7 +106,8 @@ interface DashboardContextType {
   handleOpenNewItemDrawer: () => void;
   handleOpenItemDetailDrawer: (item: ItemSummary) => void;
   handleSaveItem: (savedItem: Item, callback?: () => void) => void;
-  handleDeleteItem: (id: string, callback?: () => void) => void;
+  /** Remove a deleted item from lists, collections and the detail cache (no confirmation, no request) */
+  removeItem: (id: string) => void;
   handleOpenNewCollectionModal: () => void;
   handleSaveCollection: (savedCol: Collection, callback?: () => void) => void;
   handleSelectCollectionCard: (id: string) => void;
@@ -394,27 +395,14 @@ export const DashboardProvider: React.FC<{
     });
   };
 
-  const handleDeleteItem = (id: string, callback?: () => void) => {
-    const item = items.find(i => i.id === id);
-    if (!item) return;
-
-    showConfirm({
-      title: 'Delete Item',
-      message: `Are you sure you want to permanently delete "${item.title}"? This action cannot be undone.`,
-      confirmText: 'Delete',
-      isDestructive: true,
-      onConfirm: () => {
-        setItems(prev => prev.filter(item => item.id !== id));
-        dropItemDetail(id);
-        setCollections(prev => prev.map(col => ({
-          ...col,
-          items: col.items.filter(i => i.id !== id),
-          itemCount: col.items.filter(i => i.id !== id).length
-        })));
-        closeConfirm();
-        if (callback) callback();
-      }
-    });
+  const removeItem = (id: string) => {
+    setItems(prev => prev.filter(item => item.id !== id));
+    dropItemDetail(id);
+    setCollections(prev => prev.map(col =>
+      col.items.some(i => i.id === id)
+        ? { ...col, items: col.items.filter(i => i.id !== id), itemCount: Math.max(0, col.itemCount - 1) }
+        : col
+    ));
   };
 
   // Collection Modal Actions
@@ -559,7 +547,7 @@ export const DashboardProvider: React.FC<{
         handleOpenNewItemDrawer,
         handleOpenItemDetailDrawer,
         handleSaveItem,
-        handleDeleteItem,
+        removeItem,
         handleOpenNewCollectionModal,
         handleSaveCollection,
         handleSelectCollectionCard,
