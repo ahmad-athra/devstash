@@ -1,0 +1,95 @@
+import { z } from 'zod';
+
+// Trimmed optional text: blank becomes null so the column is cleared
+const optionalText = z
+  .string()
+  .trim()
+  .nullish()
+  .transform((value) => (value ? value : null));
+
+// Payload accepted by the updateItem server action. Omitted (undefined) optional
+// fields are left untouched; null or blank clears them.
+export const updateItemSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required'),
+  description: optionalText.optional(),
+  content: optionalText.optional(),
+  language: optionalText.optional(),
+  url: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((value) => (value ? value : null))
+    .pipe(z.url({ message: 'URL must be a valid URL' }).nullable())
+    .optional(),
+  tags: z
+    .array(z.string().trim().min(1, 'Tags cannot be empty'))
+    // Same tag twice would collide on the item-tag join table
+    .transform((tags) => [...new Set(tags)]),
+});
+
+export type UpdateItemInput = z.input<typeof updateItemSchema>;
+export type UpdateItemData = z.output<typeof updateItemSchema>;
+
+// "react, hooks,, state " -> ["react", "hooks", "state"]
+export function parseTagInput(input: string): string[] {
+  return [...new Set(input.split(',').map((tag) => tag.trim()).filter(Boolean))];
+}
+
+const CONTENT_TYPES = new Set(['snippet', 'prompt', 'command', 'note']);
+const LANGUAGE_TYPES = new Set(['snippet', 'command']);
+const URL_TYPES = new Set(['link']);
+
+export interface EditableFields {
+  content: boolean;
+  language: boolean;
+  url: boolean;
+}
+
+// Which type-specific fields the edit form shows for an item type
+export function getEditableFields(typeName: string): EditableFields {
+  const key = typeName.toLowerCase();
+  return { content: CONTENT_TYPES.has(key), language: LANGUAGE_TYPES.has(key), url: URL_TYPES.has(key) };
+}
+
+// Edit form state: plain strings for controlled inputs, tags as comma-separated text
+export interface ItemDraft {
+  title: string;
+  description: string;
+  content: string;
+  language: string;
+  url: string;
+  tags: string;
+}
+
+interface DraftSource {
+  title: string;
+  description?: string;
+  content?: string;
+  language?: string;
+  url?: string;
+  tags: { name: string }[];
+}
+
+export function createItemDraft(item: DraftSource): ItemDraft {
+  return {
+    title: item.title,
+    description: item.description ?? '',
+    content: item.content ?? '',
+    language: item.language ?? '',
+    url: item.url ?? '',
+    tags: item.tags.map((t) => t.name).join(', '),
+  };
+}
+
+// Server action payload: only the fields that apply to the item's type are sent
+export function buildUpdatePayload(typeName: string, draft: ItemDraft): UpdateItemInput {
+  const fields = getEditableFields(typeName);
+  return {
+    title: draft.title,
+    description: draft.description,
+    tags: parseTagInput(draft.tags),
+    ...(fields.content && { content: draft.content }),
+    ...(fields.language && { language: draft.language }),
+    ...(fields.url && { url: draft.url }),
+  };
+}
