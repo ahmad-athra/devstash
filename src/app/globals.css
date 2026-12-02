@@ -31,6 +31,18 @@
   --color-code-variable: #ffa657;
 }
 
+/* Item drawer liquid glass (see .liquid-glass-scrim / .liquid-glass-panel below).
+   `static` because only plain CSS uses them, so Tailwind would otherwise drop them. */
+@theme static {
+  --color-glass-surface: rgb(15 15 18 / 0.62);
+  --color-glass-surface-solid: #0f0f12;
+  --color-glass-rim: rgb(255 255 255 / 0.18);
+  --color-glass-sheen: rgb(255 255 255 / 0.07);
+  --color-glass-tint: rgb(120 140 255 / 0.06);
+  --color-glass-scrim: rgb(8 8 12 / 0.14);
+  --color-glass-shade: rgb(0 0 0 / 0.38);
+}
+
 /* Tag chip palette: each tag name always maps to the same hue (see src/lib/tag-colors.ts).
    `static` because the names are built at runtime, so Tailwind can't detect their usage. */
 @theme static {
@@ -345,6 +357,68 @@ html {
 }
 .auth-github:hover:not(:disabled)::after {
   transform: translateX(100%);
+}
+
+/* Item drawer, iOS-style liquid glass.
+   Unlayered on purpose so it wins over the Sheet's built-in Tailwind utilities.
+   Scrim: the page stays readable (a hair of blur), with boosted color, a diagonal light
+   sheen and a soft shade toward the drawer, like looking at it through tinted glass.
+   Panel: deep frosted blur, a lit rim on its leading edge and a specular top highlight. */
+.liquid-glass-scrim {
+  background:
+    linear-gradient(115deg, var(--color-glass-sheen) 0%, transparent 28%, transparent 72%, var(--color-glass-tint) 100%),
+    radial-gradient(120% 90% at 100% 50%, var(--color-glass-shade) 0%, transparent 60%),
+    var(--color-glass-scrim);
+  -webkit-backdrop-filter: blur(1px) saturate(1.7) brightness(0.92);
+  backdrop-filter: blur(1px) saturate(1.7) brightness(0.92);
+}
+
+.liquid-glass-panel {
+  isolation: isolate;
+  background:
+    linear-gradient(180deg, var(--color-glass-sheen) 0%, transparent 22%),
+    linear-gradient(160deg, var(--color-glass-tint) 0%, transparent 45%),
+    var(--color-glass-surface);
+  -webkit-backdrop-filter: blur(28px) saturate(1.9) brightness(1.05);
+  backdrop-filter: blur(28px) saturate(1.9) brightness(1.05);
+  border-left-color: var(--color-glass-rim);
+  box-shadow:
+    inset 1px 0 0 var(--color-glass-rim),
+    inset 0 1px 0 var(--color-glass-sheen),
+    -30px 0 80px -24px var(--color-glass-shade);
+}
+
+/* Specular highlight running down the leading edge, brightest near the top */
+.liquid-glass-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  z-index: -1;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.12) 35%, transparent 80%);
+  pointer-events: none;
+}
+
+/* No backdrop-filter support, or the user asked for less transparency: solid surfaces */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass-scrim {
+    background: rgb(0 0 0 / 0.3);
+  }
+  .liquid-glass-panel {
+    background: var(--color-glass-surface-solid);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass-scrim {
+    background: rgb(0 0 0 / 0.3);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .liquid-glass-panel {
+    background: var(--color-glass-surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

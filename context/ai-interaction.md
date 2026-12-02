@@ -27,7 +27,7 @@ Do NOT commit without permission, and not until `pnpm test` and `pnpm build` bot
 
 ## Branching
 
-We will create a new branch for every feature/fix. Name branch **feature/[feature]** or **fix[fix]**, etc. Ask to delete the branch once merged.
+We will create a new branch for every feature/fix. Name branch **feature/[feature]** or **fix/[fix]**, etc. Fix specs live in `context/fixes/` and use the same feature workflow. Ask to delete the branch once merged.
 
 ## Commits
 

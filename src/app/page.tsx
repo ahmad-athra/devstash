@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import LandingNavbar from '@/components/landing/LandingNavbar';
 import Hero from '@/components/landing/Hero';
@@ -34,16 +35,10 @@ export const metadata: Metadata = {
   },
 };
 
-function initialsOf(name?: string | null, email?: string | null): string | undefined {
-  const source = name?.trim() || email?.trim();
-  if (!source) return undefined;
-  const parts = source.split(/[\s@._-]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || undefined;
-}
-
 export default async function LandingPage() {
+  // Signed-in users go straight to their stash; the landing page is for signed-out visitors
   const session = await auth();
-  const isSignedIn = Boolean(session?.user);
+  if (session?.user) redirect('/dashboard');
 
   return (
     <LandingMotion>
@@ -54,16 +49,16 @@ export default async function LandingPage() {
         >
           Skip to content
         </a>
-        <LandingNavbar isSignedIn={isSignedIn} userInitials={initialsOf(session?.user?.name, session?.user?.email)} />
+        <LandingNavbar />
         <main id="main">
-          <Hero isSignedIn={isSignedIn} />
+          <Hero />
           <ProblemSolution />
           <FeatureBento />
           <HowItWorksSection />
           <PricingSection />
           <AboutSection />
           <FaqSection />
-          <FinalCta isSignedIn={isSignedIn} />
+          <FinalCta />
         </main>
         <LandingFooter />
       </div>

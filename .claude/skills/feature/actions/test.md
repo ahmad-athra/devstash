@@ -12,4 +12,5 @@ Hand this action to the `unit-tester` agent (`.claude/agents/unit-tester.md` / `
    - Mock Prisma, NextAuth, Resend, Upstash and other external services
    - Don't write tests just to have them; use your judgement
 5. Run `pnpm test` and make sure all tests pass. If a test exposes a real bug in the source, report it instead of changing the test to match the bug.
-6. Report which feature functions are now covered, which were skipped and why, and the test run result.
+6. For a fix: when the bug was in a server action or utility, add a regression test that fails without the fix and passes with it. UI-only and routing fixes need no unit test; say so and point to the `pnpm ui:check` / manual check instead.
+7. Report which feature functions are now covered, which were skipped and why, and the test run result.

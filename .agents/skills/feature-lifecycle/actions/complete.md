@@ -5,10 +5,10 @@
    - Change H1 back to `# Current Feature`
    - Clear Goals and Notes sections
    - Set Status to "Not Started"
-3. Append the completed feature summary to the absolute END of the ## History section.
+3. Append the completed summary to the absolute END of the ## History section (format: `- **Feature Name**: summary`, or `- **Fix: Name**: summary` for a fix). Then remove the `## Type` section or set it back to "Feature".
 
 4. Stage all changes in git.
-5. Commit with a descriptive message based on the feature.
+5. Commit with a Conventional Commits message based on the work (`feat:` for a feature, `fix:` for a fix).
 6. Push the branch to `origin`.
 7. Merge into `master`.
 8. Switch back to the `master` branch.

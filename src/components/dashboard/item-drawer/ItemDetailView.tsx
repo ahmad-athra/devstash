@@ -96,7 +96,7 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
 
         {item.contentType === 'TEXT' && (
           item.content ? (
-            <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-4 font-mono text-xs overflow-x-auto text-zinc-200 leading-relaxed shadow-inner">
+            <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/90 p-4 font-mono text-xs overflow-x-auto text-zinc-200 leading-relaxed shadow-inner">
               <pre className="whitespace-pre">
                 <code dangerouslySetInnerHTML={{ __html: highlightCode(item.content, item.language || 'plaintext') }} />
               </pre>

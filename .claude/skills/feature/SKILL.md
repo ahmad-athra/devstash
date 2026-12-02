@@ -1,13 +1,29 @@
 ---
 name: feature
-description: Manage the current feature workflow (load a spec, start, test, review, explain, complete) using context/current-feature.md.
-argument-hint: "load <spec|description> | start | test | review | explain | complete"
+description: Manage the current feature or fix workflow (load a spec, start, test, review, explain, complete) using context/current-feature.md.
+argument-hint: "load <spec|description> | load fix <spec|description> | start | test | review | explain | complete"
 disable-model-invocation: true
 ---
 
 # Feature Workflow
 
-Manages the full lifecycle of a feature from spec to merge.
+Manages the full lifecycle of a feature or a fix from spec to merge.
+
+## Features and Fixes
+
+The same actions handle both kinds of work. Only these steps differ for a fix:
+
+|                | Feature                          | Fix                                         |
+| -------------- | -------------------------------- | ------------------------------------------- |
+| Spec location  | `context/features/{name}.md`     | `context/fixes/{name}.md`                   |
+| Load inline    | `load <description>`             | `load fix <description>`                    |
+| Goals          | What success looks like          | One goal per fix: problem → expected result |
+| Branch         | `feature/{slug}`                 | `fix/{slug}`                                |
+| Tests          | Tests for new/changed logic      | A regression test for each logic bug        |
+| Commit type    | `feat:`                          | `fix:`                                      |
+| History entry  | `- **Feature Name**: summary`    | `- **Fix: Name**: summary`                  |
+
+A fix spec has one section per fix with **Problem**, **Expected** and **Acceptance criteria** (see `context/fixes/` for examples).
 
 ## Working File
 
@@ -17,6 +33,7 @@ It has these sections:
 
 - `# Current Feature` - H1 heading, with the feature name appended when active
 - `## Status` - Not Started | In Progress | Complete
+- `## Type` - Feature | Fix (missing means Feature)
 - `## Goals` - Bullet points of what success looks like
 - `## Notes` - Additional context, constraints, or details from the spec
 - `## History` - Completed features (append only)

@@ -291,8 +291,9 @@ export default function ItemDrawer({ isOpen, item, onClose, onSave, proMode }: I
           initialFocus={contentRef}
           side="right"
           showCloseButton={false}
-          overlayProps={{ onClick: handleClose }}
-          className="bg-[#0f0f12] border-zinc-800 text-zinc-200"
+          // iOS liquid glass (globals.css): readable tinted page behind, frosted panel with a lit rim
+          overlayProps={{ onClick: handleClose, className: 'liquid-glass-scrim' }}
+          className="liquid-glass-panel text-zinc-200"
         >
           <ItemDrawerHeader
             itemType={headerType}
