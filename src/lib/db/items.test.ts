@@ -2,12 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const prismaMock = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), findFirst: vi.fn() },
-  item: { findMany: vi.fn(), findFirst: vi.fn() },
+  item: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+  $transaction: vi.fn(),
 }));
 
 vi.mock('../prisma', () => ({ prisma: prismaMock }));
 
-import { getItems, getItemById } from './items';
+import { getItems, getItemById, updateItem } from './items';
 
 function buildDbItem(overrides: Record<string, unknown> = {}) {
   return {
@@ -49,6 +50,74 @@ function buildDbItem(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  prismaMock.$transaction.mockImplementation(async (fn: (tx: typeof prismaMock) => unknown) =>
+    fn(prismaMock),
+  );
+});
+
+describe('updateItem', () => {
+  const data = {
+    title: 'New',
+    description: null,
+    content: 'body',
+    language: undefined,
+    url: undefined,
+    tags: ['react', 'hooks'],
+  };
+
+  it('returns null and does not update when the item is not owned', async () => {
+    prismaMock.item.findFirst.mockResolvedValue(null);
+
+    await expect(updateItem('item-1', 'other', data)).resolves.toBeNull();
+
+    expect(prismaMock.item.findFirst).toHaveBeenCalledWith({
+      where: { id: 'item-1', userId: 'other' },
+      select: { id: true },
+    });
+    expect(prismaMock.item.update).not.toHaveBeenCalled();
+  });
+
+  it('updates fields, replaces tags by name and returns the mapped item', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({ id: 'item-1' });
+    prismaMock.item.update.mockResolvedValue(buildDbItem({ title: 'New' }));
+
+    const item = await updateItem('item-1', 'user-1', data);
+
+    const args = prismaMock.item.update.mock.calls[0][0];
+    expect(args.where).toEqual({ id: 'item-1' });
+    expect(args.data).toMatchObject({
+      title: 'New',
+      description: null,
+      content: 'body',
+      language: undefined,
+      url: undefined,
+    });
+    expect(args.data.tags).toEqual({
+      deleteMany: {},
+      create: [
+        { tag: { connectOrCreate: { where: { name: 'react' }, create: { name: 'react' } } } },
+        { tag: { connectOrCreate: { where: { name: 'hooks' }, create: { name: 'hooks' } } } },
+      ],
+    });
+    expect(args.include).toMatchObject({ itemType: true });
+    expect(item).toMatchObject({ id: 'item-1', tags: [{ id: 'tag-1', name: 'react' }] });
+  });
+
+  it('clears all tags when given an empty array', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({ id: 'item-1' });
+    prismaMock.item.update.mockResolvedValue(buildDbItem({ tags: [] }));
+
+    await updateItem('item-1', 'user-1', { ...data, tags: [] });
+
+    expect(prismaMock.item.update.mock.calls[0][0].data.tags).toEqual({ deleteMany: {}, create: [] });
+  });
+
+  it('propagates database errors', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({ id: 'item-1' });
+    prismaMock.item.update.mockRejectedValue(new Error('db down'));
+
+    await expect(updateItem('item-1', 'user-1', data)).rejects.toThrow('db down');
+  });
 });
 
 describe('getItemById', () => {

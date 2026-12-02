@@ -254,6 +254,16 @@ async function main() {
               });
             }
             results.push(drawerResult);
+
+            // Edit mode: same drawer, inline form, Save / Cancel in the header (nothing is saved)
+            const editButton = page.locator('[data-slot="sheet-content"] button[aria-label="Edit item"]');
+            if (await editButton.isEnabled().catch(() => false)) {
+              await editButton.click();
+              await page.locator('#item-drawer-edit-form').waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
+              results.push(await captureScreen(page, `${name}-drawer-edit`, viewportName, consoleErrors));
+              await page.getByRole('button', { name: 'Cancel' }).click().catch(() => {});
+            }
+
             await page.keyboard.press('Escape');
             await page.locator('[data-slot="sheet-content"]').waitFor({ state: 'detached' }).catch(() => {});
           }

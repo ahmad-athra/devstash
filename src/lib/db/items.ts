@@ -1,6 +1,7 @@
 import { prisma } from '../prisma';
 import { Item, ItemSummary } from '@/types/dashboard';
 import { mapItem, mapItemSummary } from '../utils';
+import type { UpdateItemData } from '../item-schema';
 
 // Fields a card needs. `content` is only read to build the preview on the server;
 // the full text never reaches the browser from list queries.
@@ -57,17 +58,49 @@ export async function getItems(userId?: string): Promise<ItemSummary[]> {
   return dbItems.map(mapItemSummary);
 }
 
+const ITEM_DETAIL_INCLUDE = {
+  itemType: true,
+  tags: { include: { tag: true } },
+  collections: { include: { collection: true } },
+} as const;
+
 // Fetch one item with its full detail, scoped to its owner.
 // Returns null when the item doesn't exist or belongs to another user.
 export async function getItemById(id: string, userId: string): Promise<Item | null> {
   const dbItem = await prisma.item.findFirst({
     where: { id, userId },
-    include: {
-      itemType: true,
-      tags: { include: { tag: true } },
-      collections: { include: { collection: true } },
-    },
+    include: ITEM_DETAIL_INCLUDE,
   });
 
   return dbItem ? mapItem(dbItem) : null;
+}
+
+// Update an item's editable fields and replace its tags, scoped to its owner.
+// Optional fields left undefined are not touched. Returns the updated detail,
+// or null when the item doesn't exist or belongs to another user.
+export async function updateItem(id: string, userId: string, data: UpdateItemData): Promise<Item | null> {
+  return prisma.$transaction(async (tx) => {
+    const owned = await tx.item.findFirst({ where: { id, userId }, select: { id: true } });
+    if (!owned) return null;
+
+    const dbItem = await tx.item.update({
+      where: { id },
+      data: {
+        title: data.title,
+        description: data.description,
+        content: data.content,
+        language: data.language,
+        url: data.url,
+        tags: {
+          deleteMany: {},
+          create: data.tags.map((name) => ({
+            tag: { connectOrCreate: { where: { name }, create: { name } } },
+          })),
+        },
+      },
+      include: ITEM_DETAIL_INCLUDE,
+    });
+
+    return mapItem(dbItem);
+  });
 }
