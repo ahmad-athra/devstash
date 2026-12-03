@@ -5,6 +5,7 @@ import { Item, ItemSummary, Collection, ItemType } from '@/types/dashboard';
 import { toItemSummary } from '@/lib/utils';
 import { fetchItemDetail } from '@/lib/item-api';
 import { usePathname, useRouter, useParams, useSearchParams } from 'next/navigation';
+import { sortItemsByRecent } from '@/lib/item-sort';
 
 export const pluralToSingularType = (plural: string): string => {
   const mapping: Record<string, string> = {
@@ -427,12 +428,8 @@ export const DashboardProvider: React.FC<{
       );
     }
 
-    // Sort items so pinned are first
-    return itemsFiltered.sort((a, b) => {
-      if (a.isPinned && !b.isPinned) return -1;
-      if (!a.isPinned && b.isPinned) return 1;
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
+    // Pinned first, then most recently updated
+    return sortItemsByRecent(itemsFiltered, { pinnedFirst: true });
   }, [items, collections, activeFilter, searchQuery]);
 
   const filteredCollections = useMemo(() => {

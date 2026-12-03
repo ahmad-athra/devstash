@@ -43,6 +43,19 @@ describe("updateItem action", () => {
     expect(updateItemQuery).not.toHaveBeenCalled();
   });
 
+  it("rejects an unsupported language on update", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+
+    const result = await updateItem("item-1", { title: "T", language: "klingon", tags: [] });
+
+    expect(result).toEqual({
+      success: false,
+      error: "Choose a language from the list",
+      fieldErrors: { language: ["Choose a language from the list"] },
+    });
+    expect(updateItemQuery).not.toHaveBeenCalled();
+  });
+
   it("returns the first issue and field errors for invalid data", async () => {
     auth.mockResolvedValue({ user: { id: "user-1" } });
 
@@ -185,6 +198,33 @@ describe("createItem action", () => {
         tags: ["Tags cannot be empty"],
       });
     }
+    expect(createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a language outside the type's list", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+
+    const result = await createItem({ type: "command", title: "C", language: "typescript", tags: [] });
+
+    expect(result).toEqual({
+      success: false,
+      error: "Choose a language from the list",
+      fieldErrors: { language: ["Choose a language from the list"] },
+    });
+    expect(createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects too many tags", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+    const tags = Array.from({ length: 21 }, (_, i) => `t${i}`);
+
+    const result = await createItem({ type: "note", title: "N", tags });
+
+    expect(result).toEqual({
+      success: false,
+      error: "An item can have at most 20 tags",
+      fieldErrors: { tags: ["An item can have at most 20 tags"] },
+    });
     expect(createItemQuery).not.toHaveBeenCalled();
   });
 

@@ -7,6 +7,7 @@ import { Loader2, Plus } from 'lucide-react';
 import { createItem, type CreateItemFieldErrors } from '@/actions/items';
 import { useDashboardContext } from '@/context/DashboardContext';
 import { useLockBodyScroll } from '@/hooks/use-lock-body-scroll';
+import { isSupportedLanguage } from '@/lib/languages';
 import {
   buildCreatePayload,
   EMPTY_ITEM_DRAFT,
@@ -26,9 +27,9 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DynamicIcon } from './DynamicIcon';
 import ItemEditForm from './item-drawer/ItemEditForm';
+import { SECTION_LABEL, TYPE_ICON_TILE, typeColorStyle } from './item-drawer/item-styles';
 
 const FORM_ID = 'create-item-form';
-const LABEL = 'text-[10px] font-bold text-zinc-500 uppercase tracking-widest';
 
 // "New Item" modal: pick a type, fill in its fields, save to the database
 export default function CreateItemDialog() {
@@ -92,28 +93,39 @@ export default function CreateItemDialog() {
         if (!open) resetForm();
       }}
     >
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 p-0 bg-zinc-950 text-zinc-200 ring-zinc-800 sm:max-w-lg">
-        <DialogHeader className="px-4 sm:px-5 pt-4 pb-3 pr-12 border-b border-zinc-800/80">
-          <DialogTitle className="text-zinc-100">New Item</DialogTitle>
-          <DialogDescription className="text-xs text-zinc-500">Save a snippet, prompt, command, note or link.</DialogDescription>
+      <DialogContent
+        style={typeColorStyle(selectedTypeInfo?.color)}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 p-0 bg-zinc-950 text-zinc-200 ring-zinc-800 sm:max-w-lg"
+      >
+        <DialogHeader className="flex-row items-center gap-3 px-4 sm:px-5 pt-4 pb-3 pr-12 border-b border-zinc-800/80">
+          <span className={TYPE_ICON_TILE} aria-hidden="true">
+            {selectedTypeInfo && <DynamicIcon name={selectedTypeInfo.icon} className="h-4.5 w-4.5" />}
+          </span>
+          <div className="min-w-0 space-y-0.5">
+            <DialogTitle className="text-zinc-100">
+              New <span className="capitalize text-(--type-color)">{selectedType}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-zinc-500">Save a snippet, prompt, command, note or link.</DialogDescription>
+          </div>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-5">
           <div className="space-y-1.5">
-            <label id="create-item-type-label" className={LABEL}>Type</label>
+            <label id="create-item-type-label" className={SECTION_LABEL}>Type</label>
             <Select
               value={selectedType}
               onValueChange={(value) => {
                 if (typeof value === 'string' && isCreatableItemType(value)) {
                   setPickedType(value);
                   setFieldErrors({});
+                  // A snippet language doesn't carry over to a command (and the other way round)
+                  setDraft((d) => (d.language && !isSupportedLanguage(d.language, value) ? { ...d, language: '' } : d));
                 }
               }}
             >
               <SelectTrigger
                 aria-labelledby="create-item-type-label"
-                style={{ '--type-color': selectedTypeInfo?.color } as React.CSSProperties}
-                className="h-10 rounded-xl border-zinc-800 bg-zinc-900 text-zinc-200 capitalize hover:border-zinc-700"
+                className="h-10 rounded-xl border-[color-mix(in_srgb,var(--type-color)_30%,transparent)] bg-[color-mix(in_srgb,var(--type-color)_7%,transparent)] text-zinc-200 capitalize hover:border-[color-mix(in_srgb,var(--type-color)_50%,transparent)] focus-visible:border-[color-mix(in_srgb,var(--type-color)_60%,transparent)] focus-visible:ring-[color-mix(in_srgb,var(--type-color)_18%,transparent)]"
               >
                 <SelectValue>
                   {selectedTypeInfo && (
@@ -155,6 +167,7 @@ export default function CreateItemDialog() {
           <ItemEditForm
             formId={FORM_ID}
             typeName={selectedType}
+            typeColor={selectedTypeInfo?.color}
             draft={draft}
             errors={fieldErrors}
             onChange={setDraft}
@@ -176,7 +189,7 @@ export default function CreateItemDialog() {
             type="submit"
             form={FORM_ID}
             disabled={!canSubmit}
-            className="bg-blue-600 text-white hover:bg-blue-500"
+            className="border border-[color-mix(in_srgb,var(--type-color)_45%,transparent)] bg-[color-mix(in_srgb,var(--type-color)_22%,transparent)] text-zinc-50 hover:bg-[color-mix(in_srgb,var(--type-color)_32%,transparent)]"
           >
             {isSaving ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Plus aria-hidden="true" />}
             {isSaving ? 'Creating' : 'Create Item'}

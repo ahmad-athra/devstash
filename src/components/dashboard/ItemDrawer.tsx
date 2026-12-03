@@ -111,7 +111,7 @@ export default function ItemDrawer({ isOpen, item, onClose, proMode }: ItemDrawe
 
     setIsSaving(true);
     try {
-      const result = await updateItem(item.id, buildUpdatePayload(viewItem.itemType.name, editDraft));
+      const result = await updateItem(item.id, buildUpdatePayload(viewItem.itemType.name, editDraft, createItemDraft(viewItem)));
       if (!result.success) {
         setFieldErrors(result.fieldErrors ?? {});
         toast.error(result.error);
@@ -170,6 +170,7 @@ export default function ItemDrawer({ isOpen, item, onClose, proMode }: ItemDrawe
         <ItemEditForm
           formId={EDIT_FORM_ID}
           typeName={viewItem.itemType.name}
+          typeColor={viewItem.itemType.color}
           collections={viewItem.collections}
           draft={editDraft}
           errors={fieldErrors}

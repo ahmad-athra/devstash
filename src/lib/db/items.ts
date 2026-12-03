@@ -50,8 +50,9 @@ export async function getItems(userId?: string): Promise<ItemSummary[]> {
       userId: targetUserId,
     },
     select: ITEM_SUMMARY_SELECT,
+    // Most recently updated first, matching the client-side list order
     orderBy: {
-      createdAt: 'desc',
+      updatedAt: 'desc',
     },
   });
 

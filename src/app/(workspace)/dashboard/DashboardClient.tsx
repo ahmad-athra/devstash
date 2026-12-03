@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { MOCK_USER } from '@/lib/mockData';
 import Link from 'next/link';
+import { sortItemsByRecent } from '@/lib/item-sort';
 import {
   Breadcrumb,
   BreadcrumbList,
@@ -52,17 +53,15 @@ export default function DashboardClient() {
   }, [collections]);
 
   const pinnedItems = useMemo(() => {
-    return items.filter(i => i.isPinned).slice(0, 4);
+    return sortItemsByRecent(items.filter(i => i.isPinned)).slice(0, 4);
   }, [items]);
 
   const favoriteItems = useMemo(() => {
-    return items.filter(i => i.isFavorite).slice(0, 4);
+    return sortItemsByRecent(items.filter(i => i.isFavorite)).slice(0, 4);
   }, [items]);
 
   const recentItems = useMemo(() => {
-    return [...items]
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 4);
+    return sortItemsByRecent(items).slice(0, 4);
   }, [items]);
 
   const favoriteItemsCount = useMemo(() => {

@@ -5,6 +5,7 @@ import { Star, Pin, Pencil, Trash2, X, Check, Loader2 } from 'lucide-react';
 import { ItemType } from '@/types/dashboard';
 import { SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { DynamicIcon } from '../DynamicIcon';
+import { TYPE_ICON_TILE } from './item-styles';
 
 interface ItemDrawerHeaderProps {
   itemType: ItemType;
@@ -54,7 +55,7 @@ export default function ItemDrawerHeader({
       style={typeStyle}
       className="flex items-center gap-2 sm:gap-3 px-4 sm:px-5 py-4 border-b border-zinc-800/80 bg-zinc-950/20"
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg text-(--type-color) bg-[color-mix(in_srgb,var(--type-color)_12%,transparent)]">
+      <span className={TYPE_ICON_TILE}>
         <DynamicIcon name={itemType.icon} className="h-4.5 w-4.5" />
       </span>
 

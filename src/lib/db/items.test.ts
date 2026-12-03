@@ -193,7 +193,7 @@ describe('getItems', () => {
     expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
     expect(prismaMock.item.findMany.mock.calls[0][0].where).toEqual({ userId: 'user-9' });
-    expect(prismaMock.item.findMany.mock.calls[0][0].orderBy).toEqual({ createdAt: 'desc' });
+    expect(prismaMock.item.findMany.mock.calls[0][0].orderBy).toEqual({ updatedAt: 'desc' });
     expect(items).toHaveLength(1);
     expect(items[0].id).toBe('item-1');
   });
