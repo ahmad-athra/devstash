@@ -60,7 +60,7 @@ interface DashboardContextType {
   items: ItemSummary[];
   setItems: React.Dispatch<React.SetStateAction<ItemSummary[]>>;
 
-  // Full item details loaded on demand (drawer, card copy) or created / edited locally
+  // Full item details loaded on demand (drawer, card copy) or returned by a create / edit
   itemDetails: Record<string, Item>;
   cacheItemDetail: (item: Item) => void;
   loadItemDetail: (id: string) => Promise<Item>;
@@ -103,9 +103,13 @@ interface DashboardContextType {
   handleToggleItemFavorite: (id: string, e: React.MouseEvent) => void;
   handleToggleItemPin: (id: string, e: React.MouseEvent) => void;
   handleToggleCollectionFavorite: (id: string, e: React.MouseEvent) => void;
-  handleOpenNewItemDrawer: () => void;
+  /** New Item dialog (header "Add Item") */
+  isNewItemDialogOpen: boolean;
+  setIsNewItemDialogOpen: (open: boolean) => void;
+  handleOpenNewItemDialog: () => void;
+  /** Add an item just saved to the database to lists and the detail cache */
+  addItem: (item: Item) => void;
   handleOpenItemDetailDrawer: (item: ItemSummary) => void;
-  handleSaveItem: (savedItem: Item, callback?: () => void) => void;
   /** Remove a deleted item from lists, collections and the detail cache (no confirmation, no request) */
   removeItem: (id: string) => void;
   handleOpenNewCollectionModal: () => void;
@@ -328,71 +332,20 @@ export const DashboardProvider: React.FC<{
     });
   };
 
-  // Item Drawer Actions
-  const handleOpenNewItemDrawer = () => {
-    setSelectedItem(null);
-    setIsDrawerOpen(true);
+  // New Item dialog
+  const [isNewItemDialogOpen, setIsNewItemDialogOpen] = useState(false);
+  const handleOpenNewItemDialog = () => setIsNewItemDialogOpen(true);
+
+  const addItem = (item: Item) => {
+    cacheItemDetail(item);
+    setItems(prev => [toItemSummary(item), ...prev.filter(i => i.id !== item.id)]);
   };
+
+  // Item Drawer Actions
 
   const handleOpenItemDetailDrawer = (item: ItemSummary) => {
     setSelectedItem(item);
     setIsDrawerOpen(true);
-  };
-
-  const handleSaveItem = (savedItem: Item, callback?: () => void) => {
-    const isNew = !items.some(item => item.id === savedItem.id);
-
-    showConfirm({
-      title: isNew ? 'Create Item' : 'Save Changes',
-      message: isNew 
-        ? `Are you sure you want to create and save "${savedItem.title}"?`
-        : `Are you sure you want to save your edits to "${savedItem.title}"?`,
-      confirmText: isNew ? 'Create' : 'Save',
-      onConfirm: () => {
-        const summary = toItemSummary(savedItem);
-        const ref = { id: savedItem.id, itemType: savedItem.itemType };
-        cacheItemDetail(savedItem);
-        setItems(prev => {
-          const exists = prev.some(item => item.id === savedItem.id);
-          if (exists) {
-            return prev.map(item => item.id === savedItem.id ? summary : item);
-          } else {
-            return [summary, ...prev];
-          }
-        });
-
-        // Also update collection associations
-        if (savedItem.collections && savedItem.collections.length > 0) {
-          setCollections(prev => prev.map(col => {
-            const belongs = savedItem.collections.some(c => c.id === col.id);
-            const hasItem = col.items.some(i => i.id === savedItem.id);
-
-            if (belongs && !hasItem) {
-              return {
-                ...col,
-                itemCount: col.itemCount + 1,
-                items: [ref, ...col.items]
-              };
-            } else if (!belongs && hasItem) {
-              return {
-                ...col,
-                itemCount: Math.max(0, col.itemCount - 1),
-                items: col.items.filter(i => i.id !== savedItem.id)
-              };
-            } else if (belongs && hasItem) {
-              return {
-                ...col,
-                items: col.items.map(i => i.id === savedItem.id ? ref : i)
-              };
-            }
-            return col;
-          }));
-        }
-
-        closeConfirm();
-        if (callback) callback();
-      }
-    });
   };
 
   const removeItem = (id: string) => {
@@ -544,9 +497,11 @@ export const DashboardProvider: React.FC<{
         handleToggleItemFavorite,
         handleToggleItemPin,
         handleToggleCollectionFavorite,
-        handleOpenNewItemDrawer,
+        isNewItemDialogOpen,
+        setIsNewItemDialogOpen,
+        handleOpenNewItemDialog,
+        addItem,
         handleOpenItemDetailDrawer,
-        handleSaveItem,
         removeItem,
         handleOpenNewCollectionModal,
         handleSaveCollection,

@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { auth, updateItemQuery, deleteItemQuery } = vi.hoisted(() => ({
+const { auth, updateItemQuery, deleteItemQuery, createItemQuery } = vi.hoisted(() => ({
+  createItemQuery: vi.fn(),
   deleteItemQuery: vi.fn(),
   auth: vi.fn(),
   updateItemQuery: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth }));
-vi.mock("@/lib/db/items", () => ({ updateItem: updateItemQuery, deleteItem: deleteItemQuery }));
+vi.mock("@/lib/db/items", () => ({
+  updateItem: updateItemQuery,
+  deleteItem: deleteItemQuery,
+  createItem: createItemQuery,
+}));
 
-import { deleteItem, updateItem } from "@/actions/items";
+import { createItem, deleteItem, updateItem } from "@/actions/items";
 import type { Item } from "@/types/dashboard";
 
 const validData = { title: "  New title ", tags: [" a ", "a", "b"] };
@@ -151,5 +156,89 @@ describe("deleteItem action", () => {
     const result = await deleteItem("item-1");
 
     expect(result).toEqual({ success: false, error: "Could not delete the item. Please try again." });
+  });
+});
+
+describe("createItem action", () => {
+  const validCreate = { type: "snippet" as const, title: "  Hook ", content: "x", tags: [" a ", "a"] };
+
+  it("rejects unauthenticated users without touching the db", async () => {
+    auth.mockResolvedValue(null);
+
+    await expect(createItem(validCreate)).resolves.toEqual({
+      success: false,
+      error: "You must be signed in to create items",
+    });
+    expect(createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("returns the first issue and field errors for invalid data", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+
+    const result = await createItem({ type: "snippet", title: " ", tags: [""] });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBe("Title is required");
+    if (!result.success) {
+      expect(result.fieldErrors).toEqual({
+        title: ["Title is required"],
+        tags: ["Tags cannot be empty"],
+      });
+    }
+    expect(createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects a link without a URL", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+
+    const result = await createItem({ type: "link", title: "Docs", url: "", tags: [] });
+
+    expect(result).toEqual({
+      success: false,
+      error: "URL is required",
+      fieldErrors: { url: ["URL is required"] },
+    });
+    expect(createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("rejects types that can't be created (file / image)", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+
+    const result = await createItem({ type: "file" as never, title: "F", tags: [] });
+
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.fieldErrors?.type).toEqual(["Choose an item type"]);
+    expect(createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("passes parsed data with the session user id and returns the created item", async () => {
+    const item = { id: "item-9", title: "Hook" } as Item;
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+    createItemQuery.mockResolvedValue(item);
+
+    await expect(createItem(validCreate)).resolves.toEqual({ success: true, data: item });
+    expect(createItemQuery).toHaveBeenCalledWith("user-1", {
+      type: "snippet",
+      title: "Hook",
+      content: "x",
+      tags: ["a"],
+    });
+  });
+
+  it("returns 'Item type not found' when the query returns null", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+    createItemQuery.mockResolvedValue(null);
+
+    await expect(createItem(validCreate)).resolves.toEqual({ success: false, error: "Item type not found" });
+  });
+
+  it("returns a friendly error when the db throws", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+    createItemQuery.mockRejectedValue(new Error("db down"));
+
+    await expect(createItem(validCreate)).resolves.toEqual({
+      success: false,
+      error: "Could not create the item. Please try again.",
+    });
   });
 });

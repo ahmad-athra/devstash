@@ -2,13 +2,15 @@
 
 import React from 'react';
 import { Folder, Link as LinkIcon } from 'lucide-react';
-import { Item } from '@/types/dashboard';
 import type { ItemFieldErrors } from '@/actions/items';
 import { getEditableFields, type ItemDraft } from '@/lib/item-schema';
 
 interface ItemEditFormProps {
   formId: string;
-  item: Item;
+  /** Item type name; decides which type-specific fields are shown */
+  typeName: string;
+  /** Collections the item belongs to (shown read-only); omit for a new item */
+  collections?: { id: string; name: string }[];
   draft: ItemDraft;
   errors: ItemFieldErrors;
   onChange: (draft: ItemDraft) => void;
@@ -28,9 +30,18 @@ function FieldError({ id, messages }: { id: string; messages?: string[] }) {
   );
 }
 
-// Inline edit form for an existing item. Controlled by the drawer, which owns save / cancel.
-export default function ItemEditForm({ formId, item, draft, errors, onChange, onSubmit }: ItemEditFormProps) {
-  const fields = getEditableFields(item.itemType.name);
+// Item fields form, used by the drawer's inline edit and the New Item dialog.
+// Controlled by its parent, which owns save / cancel.
+export default function ItemEditForm({
+  formId,
+  typeName,
+  collections = [],
+  draft,
+  errors,
+  onChange,
+  onSubmit,
+}: ItemEditFormProps) {
+  const fields = getEditableFields(typeName);
 
   const update = (key: keyof ItemDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     onChange({ ...draft, [key]: e.target.value });
@@ -142,11 +153,11 @@ export default function ItemEditForm({ formId, item, draft, errors, onChange, on
         <FieldError id={`${formId}-tags-error`} messages={errors.tags} />
       </div>
 
-      {item.collections.length > 0 && (
+      {collections.length > 0 && (
         <div className="space-y-1.5">
           <span className={LABEL}>Collections</span>
           <div className="flex flex-wrap gap-2">
-            {item.collections.map((c) => (
+            {collections.map((c) => (
               <span
                 key={c.id}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-800 bg-zinc-900/60 text-zinc-400"

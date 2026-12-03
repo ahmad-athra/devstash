@@ -13,8 +13,6 @@ interface ItemDrawerHeaderProps {
   isPinned: boolean;
   /** Inline edit mode: Save / Cancel replace the item actions */
   isEditing: boolean;
-  /** Edit and Delete only apply to items that already exist */
-  canEditOrDelete: boolean;
   /** Edit needs the full item; false while it is still loading */
   canEdit: boolean;
   onToggleFavorite: (e: React.MouseEvent) => void;
@@ -38,7 +36,6 @@ export default function ItemDrawerHeader({
   isFavorite,
   isPinned,
   isEditing,
-  canEditOrDelete,
   canEdit,
   onToggleFavorite,
   onTogglePin,
@@ -121,30 +118,26 @@ export default function ItemDrawerHeader({
               <Pin className={`h-4.5 w-4.5 ${isPinned ? 'fill-blue-500/30' : ''}`} />
             </button>
 
-            {canEditOrDelete && (
-              <>
-                <button
-                  type="button"
-                  onClick={onEdit}
-                  disabled={!canEdit}
-                  aria-label="Edit item"
-                  title={canEdit ? 'Edit' : 'Loading item…'}
-                  className={`${ICON_BUTTON_CLASSES} disabled:opacity-40 disabled:cursor-not-allowed text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900`}
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
+            <button
+              type="button"
+              onClick={onEdit}
+              disabled={!canEdit}
+              aria-label="Edit item"
+              title={canEdit ? 'Edit' : 'Loading item…'}
+              className={`${ICON_BUTTON_CLASSES} disabled:opacity-40 disabled:cursor-not-allowed text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900`}
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
 
-                <button
-                  type="button"
-                  onClick={onDelete}
-                  aria-label="Delete item"
-                  title="Delete"
-                  className={`${ICON_BUTTON_CLASSES} text-zinc-500 hover:text-red-500 hover:bg-red-500/10`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label="Delete item"
+              title="Delete"
+              className={`${ICON_BUTTON_CLASSES} text-zinc-500 hover:text-red-500 hover:bg-red-500/10`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
           </>
         )}
 

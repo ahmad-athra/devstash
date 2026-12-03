@@ -6,6 +6,10 @@ import {
   createItemDraft,
   buildUpdatePayload,
   itemIdSchema,
+  createItemSchema,
+  buildCreatePayload,
+  isCreatableItemType,
+  EMPTY_ITEM_DRAFT,
   type ItemDraft,
 } from './item-schema';
 
@@ -212,5 +216,137 @@ describe('itemIdSchema', () => {
   it('rejects ids longer than 64 characters', () => {
     expect(itemIdSchema.safeParse('x'.repeat(65)).success).toBe(false);
     expect(itemIdSchema.safeParse('x'.repeat(64)).success).toBe(true);
+  });
+});
+
+describe('isCreatableItemType', () => {
+  it('accepts the five text / link system types', () => {
+    for (const type of ['snippet', 'prompt', 'command', 'note', 'link']) {
+      expect(isCreatableItemType(type)).toBe(true);
+    }
+  });
+
+  it('rejects upload types, unknown names and other casing', () => {
+    expect(isCreatableItemType('file')).toBe(false);
+    expect(isCreatableItemType('image')).toBe(false);
+    expect(isCreatableItemType('widget')).toBe(false);
+    expect(isCreatableItemType('Snippet')).toBe(false);
+    expect(isCreatableItemType('')).toBe(false);
+  });
+});
+
+describe('createItemSchema', () => {
+  it('parses a valid snippet, trimming and deduping', () => {
+    const parsed = createItemSchema.parse({
+      type: 'snippet',
+      title: '  Hook ',
+      description: ' ',
+      content: 'const x = 1;',
+      language: ' ts ',
+      tags: [' react ', 'react', 'hooks'],
+    });
+
+    expect(parsed).toEqual({
+      type: 'snippet',
+      title: 'Hook',
+      description: null,
+      content: 'const x = 1;',
+      language: 'ts',
+      tags: ['react', 'hooks'],
+    });
+  });
+
+  it('requires a type', () => {
+    const result = createItemSchema.safeParse({ title: 'x', tags: [] });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ path: ['type'], message: 'Choose an item type' });
+  });
+
+  it('rejects file and image types', () => {
+    expect(createItemSchema.safeParse({ type: 'file', title: 'x', tags: [] }).success).toBe(false);
+    expect(createItemSchema.safeParse({ type: 'image', title: 'x', tags: [] }).success).toBe(false);
+  });
+
+  it('requires a title', () => {
+    const result = createItemSchema.safeParse({ type: 'note', title: '   ', tags: [] });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ path: ['title'], message: 'Title is required' });
+  });
+
+  it('requires a URL for links (missing or blank)', () => {
+    for (const url of [undefined, '', '   ']) {
+      const result = createItemSchema.safeParse({ type: 'link', title: 'Docs', url, tags: [] });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues).toEqual([
+        expect.objectContaining({ path: ['url'], message: 'URL is required' }),
+      ]);
+    }
+  });
+
+  it('rejects an invalid link URL', () => {
+    const result = createItemSchema.safeParse({ type: 'link', title: 'Docs', url: 'not a url', tags: [] });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({ path: ['url'], message: 'URL must be a valid URL' });
+  });
+
+  it('accepts a link with a valid URL', () => {
+    const parsed = createItemSchema.parse({ type: 'link', title: 'Docs', url: ' https://nextjs.org ', tags: [] });
+    expect(parsed.url).toBe('https://nextjs.org');
+  });
+
+  it('does not require a URL for non-link types', () => {
+    expect(createItemSchema.safeParse({ type: 'prompt', title: 'P', tags: [] }).success).toBe(true);
+  });
+});
+
+describe('buildCreatePayload', () => {
+  const draft: ItemDraft = {
+    title: 'T',
+    description: 'D',
+    content: 'C',
+    language: 'L',
+    url: 'https://x.dev',
+    tags: 'a, b, a',
+  };
+
+  it('sends content and language for a snippet, not the URL', () => {
+    expect(buildCreatePayload('snippet', draft)).toEqual({
+      type: 'snippet',
+      title: 'T',
+      description: 'D',
+      content: 'C',
+      language: 'L',
+      tags: ['a', 'b'],
+    });
+  });
+
+  it('sends only content for a note', () => {
+    expect(buildCreatePayload('note', draft)).toEqual({
+      type: 'note',
+      title: 'T',
+      description: 'D',
+      content: 'C',
+      tags: ['a', 'b'],
+    });
+  });
+
+  it('sends only the URL for a link', () => {
+    expect(buildCreatePayload('link', draft)).toEqual({
+      type: 'link',
+      title: 'T',
+      description: 'D',
+      url: 'https://x.dev',
+      tags: ['a', 'b'],
+    });
+  });
+
+  it('builds an empty-tags payload from the empty draft', () => {
+    expect(buildCreatePayload('prompt', EMPTY_ITEM_DRAFT)).toEqual({
+      type: 'prompt',
+      title: '',
+      description: '',
+      content: '',
+      tags: [],
+    });
   });
 });
