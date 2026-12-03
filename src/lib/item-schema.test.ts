@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   updateItemSchema,
-  parseTagInput,
   getEditableFields,
   createItemDraft,
   buildUpdatePayload,
@@ -31,10 +30,10 @@ describe('updateItemSchema', () => {
       title: 't',
       description: '  d ',
       content: '  c ',
-      language: ' ts ',
+      language: ' typescript ',
       tags: [],
     });
-    expect(result).toMatchObject({ description: 'd', content: 'c', language: 'ts' });
+    expect(result).toMatchObject({ description: 'd', content: 'c', language: 'typescript' });
   });
 
   it('turns blank or null optional text into null', () => {
@@ -89,18 +88,47 @@ describe('updateItemSchema', () => {
   });
 });
 
-describe('parseTagInput', () => {
-  it('splits on commas, trims and drops empties', () => {
-    expect(parseTagInput('react, hooks,, state ')).toEqual(['react', 'hooks', 'state']);
+describe('updateItemSchema tags', () => {
+  it('drops case-insensitive duplicates, keeping the first spelling', () => {
+    expect(updateItemSchema.parse({ title: 't', tags: ['React', ' react ', 'hooks'] }).tags).toEqual(['React', 'hooks']);
   });
 
-  it('removes duplicates', () => {
-    expect(parseTagInput('a, b, a')).toEqual(['a', 'b']);
+  it('rejects a tag longer than 30 characters', () => {
+    const result = updateItemSchema.safeParse({ title: 't', tags: ['x'.repeat(31)] });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues[0].message).toBe('Tags can be at most 30 characters');
   });
 
-  it('returns an empty array for blank input', () => {
-    expect(parseTagInput('')).toEqual([]);
-    expect(parseTagInput(' , ,')).toEqual([]);
+  it('accepts 20 tags and rejects 21', () => {
+    const tags = Array.from({ length: 21 }, (_, i) => `t${i}`);
+    expect(updateItemSchema.safeParse({ title: 't', tags: tags.slice(0, 20) }).success).toBe(true);
+    const result = updateItemSchema.safeParse({ title: 't', tags });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues[0].message).toBe('An item can have at most 20 tags');
+  });
+
+  it('counts the limit after removing duplicates', () => {
+    const tags = [...Array.from({ length: 20 }, (_, i) => `t${i}`), 'T0'];
+    expect(updateItemSchema.safeParse({ title: 't', tags }).success).toBe(true);
+  });
+});
+
+describe('updateItemSchema language', () => {
+  it.each(['typescript', 'bash', 'zsh', 'plaintext'])('accepts supported language %s', (language) => {
+    expect(updateItemSchema.parse({ title: 't', language, tags: [] }).language).toBe(language);
+  });
+
+  it('rejects a language outside the list', () => {
+    const result = updateItemSchema.safeParse({ title: 't', language: 'klingon', tags: [] });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0].path).toEqual(['language']);
+      expect(result.error.issues[0].message).toBe('Choose a language from the list');
+    }
+  });
+
+  it('still clears the language with a blank value', () => {
+    expect(updateItemSchema.parse({ title: 't', language: '', tags: [] }).language).toBeNull();
   });
 });
 
@@ -125,10 +153,10 @@ describe('getEditableFields', () => {
 });
 
 describe('createItemDraft', () => {
-  it('maps missing optional values to empty strings and joins tags', () => {
+  it('maps missing optional values to empty strings and lists tag names', () => {
     expect(
       createItemDraft({ title: 'T', tags: [{ name: 'a' }, { name: 'b' }] }),
-    ).toEqual({ title: 'T', description: '', content: '', language: '', url: '', tags: 'a, b' });
+    ).toEqual({ title: 'T', description: '', content: '', language: '', url: '', tags: ['a', 'b'] });
   });
 
   it('copies provided values', () => {
@@ -147,8 +175,24 @@ describe('createItemDraft', () => {
       content: 'C',
       language: 'ts',
       url: 'https://x.io',
-      tags: '',
+      tags: [],
     });
+  });
+});
+
+describe('buildUpdatePayload with the original draft', () => {
+  const original: ItemDraft = { title: 'T', description: '', content: 'C', language: 'hcl', url: '', tags: [] };
+
+  it('leaves out an unchanged language so a legacy value is kept', () => {
+    expect(buildUpdatePayload('snippet', { ...original, title: 'New' }, original)).not.toHaveProperty('language');
+  });
+
+  it('sends a changed language', () => {
+    expect(buildUpdatePayload('snippet', { ...original, language: 'go' }, original)).toHaveProperty('language', 'go');
+  });
+
+  it('sends a cleared language', () => {
+    expect(buildUpdatePayload('snippet', { ...original, language: '' }, original)).toHaveProperty('language', '');
   });
 });
 
@@ -159,7 +203,7 @@ describe('buildUpdatePayload', () => {
     content: 'C',
     language: 'ts',
     url: 'https://x.io',
-    tags: 'a, b, a',
+    tags: ['a', 'b'],
   };
 
   it('includes content and language for snippets, not url', () => {
@@ -242,7 +286,7 @@ describe('createItemSchema', () => {
       title: '  Hook ',
       description: ' ',
       content: 'const x = 1;',
-      language: ' ts ',
+      language: ' typescript ',
       tags: [' react ', 'react', 'hooks'],
     });
 
@@ -251,7 +295,7 @@ describe('createItemSchema', () => {
       title: 'Hook',
       description: null,
       content: 'const x = 1;',
-      language: 'ts',
+      language: 'typescript',
       tags: ['react', 'hooks'],
     });
   });
@@ -297,6 +341,27 @@ describe('createItemSchema', () => {
   it('does not require a URL for non-link types', () => {
     expect(createItemSchema.safeParse({ type: 'prompt', title: 'P', tags: [] }).success).toBe(true);
   });
+
+  it('rejects a snippet language for a command', () => {
+    const result = createItemSchema.safeParse({ type: 'command', title: 'C', language: 'typescript', tags: [] });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toHaveLength(1);
+      expect(result.error.issues[0]).toMatchObject({ path: ['language'], message: 'Choose a language from the list' });
+    }
+  });
+
+  it('rejects a shell-only language for a snippet', () => {
+    expect(createItemSchema.safeParse({ type: 'snippet', title: 'S', language: 'cmd', tags: [] }).success).toBe(false);
+  });
+
+  it('accepts a shell for a command', () => {
+    expect(createItemSchema.safeParse({ type: 'command', title: 'C', language: 'zsh', tags: [] }).success).toBe(true);
+  });
+
+  it('ignores the language list for types without a language', () => {
+    expect(createItemSchema.safeParse({ type: 'note', title: 'N', language: 'cmd', tags: [] }).success).toBe(true);
+  });
 });
 
 describe('buildCreatePayload', () => {
@@ -306,7 +371,7 @@ describe('buildCreatePayload', () => {
     content: 'C',
     language: 'L',
     url: 'https://x.dev',
-    tags: 'a, b, a',
+    tags: ['a', 'b'],
   };
 
   it('sends content and language for a snippet, not the URL', () => {

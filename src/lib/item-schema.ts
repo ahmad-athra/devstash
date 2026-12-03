@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { isSupportedLanguage } from '@/lib/languages';
+import { dedupeTags, MAX_TAGS, MAX_TAG_LENGTH, TAG_TOO_LONG_MESSAGE, TOO_MANY_TAGS_MESSAGE } from '@/lib/tags';
 
 // Trimmed optional text: blank becomes null so the column is cleared
 const optionalText = z
@@ -13,7 +15,11 @@ export const updateItemSchema = z.object({
   title: z.string().trim().min(1, 'Title is required'),
   description: optionalText.optional(),
   content: optionalText.optional(),
-  language: optionalText.optional(),
+  // The item type isn't known on update, so any supported language is accepted here;
+  // createItemSchema checks it against the type. Clients omit an unchanged language.
+  language: optionalText
+    .refine((value) => value === null || isSupportedLanguage(value), 'Choose a language from the list')
+    .optional(),
   url: z
     .string()
     .trim()
@@ -22,18 +28,14 @@ export const updateItemSchema = z.object({
     .pipe(z.url({ message: 'URL must be a valid URL' }).nullable())
     .optional(),
   tags: z
-    .array(z.string().trim().min(1, 'Tags cannot be empty'))
-    // Same tag twice would collide on the item-tag join table
-    .transform((tags) => [...new Set(tags)]),
+    .array(z.string().trim().min(1, 'Tags cannot be empty').max(MAX_TAG_LENGTH, TAG_TOO_LONG_MESSAGE))
+    // Same tag twice (in any case) would collide on the item-tag join table
+    .transform(dedupeTags)
+    .refine((tags) => tags.length <= MAX_TAGS, TOO_MANY_TAGS_MESSAGE),
 });
 
 export type UpdateItemInput = z.input<typeof updateItemSchema>;
 export type UpdateItemData = z.output<typeof updateItemSchema>;
-
-// "react, hooks,, state " -> ["react", "hooks", "state"]
-export function parseTagInput(input: string): string[] {
-  return [...new Set(input.split(',').map((tag) => tag.trim()).filter(Boolean))];
-}
 
 const CONTENT_TYPES = new Set(['snippet', 'prompt', 'command', 'note']);
 const LANGUAGE_TYPES = new Set(['snippet', 'command']);
@@ -51,14 +53,14 @@ export function getEditableFields(typeName: string): EditableFields {
   return { content: CONTENT_TYPES.has(key), language: LANGUAGE_TYPES.has(key), url: URL_TYPES.has(key) };
 }
 
-// Edit form state: plain strings for controlled inputs, tags as comma-separated text
+// Edit form state: plain strings for controlled inputs, tags as a list
 export interface ItemDraft {
   title: string;
   description: string;
   content: string;
   language: string;
   url: string;
-  tags: string;
+  tags: string[];
 }
 
 interface DraftSource {
@@ -77,19 +79,22 @@ export function createItemDraft(item: DraftSource): ItemDraft {
     content: item.content ?? '',
     language: item.language ?? '',
     url: item.url ?? '',
-    tags: item.tags.map((t) => t.name).join(', '),
+    tags: item.tags.map((t) => t.name),
   };
 }
 
-// Server action payload: only the fields that apply to the item's type are sent
-export function buildUpdatePayload(typeName: string, draft: ItemDraft): UpdateItemInput {
+// Server action payload: only the fields that apply to the item's type are sent.
+// With the original draft, an unchanged language is left out so a legacy value that
+// isn't in the language list can be kept as is.
+export function buildUpdatePayload(typeName: string, draft: ItemDraft, original?: ItemDraft): UpdateItemInput {
   const fields = getEditableFields(typeName);
+  const languageChanged = !original || original.language !== draft.language;
   return {
     title: draft.title,
     description: draft.description,
-    tags: parseTagInput(draft.tags),
+    tags: draft.tags,
     ...(fields.content && { content: draft.content }),
-    ...(fields.language && { language: draft.language }),
+    ...(fields.language && languageChanged && { language: draft.language }),
     ...(fields.url && { url: draft.url }),
   };
 }
@@ -112,6 +117,9 @@ export const createItemSchema = updateItemSchema
     if (data.type === 'link' && !data.url) {
       ctx.addIssue({ code: 'custom', path: ['url'], message: 'URL is required' });
     }
+    if (data.language && getEditableFields(data.type).language && !isSupportedLanguage(data.language, data.type)) {
+      ctx.addIssue({ code: 'custom', path: ['language'], message: 'Choose a language from the list' });
+    }
   });
 
 export type CreateItemInput = z.input<typeof createItemSchema>;
@@ -123,7 +131,7 @@ export const EMPTY_ITEM_DRAFT: ItemDraft = {
   content: '',
   language: '',
   url: '',
-  tags: '',
+  tags: [],
 };
 
 // Server action payload for a new item: only the fields that apply to the type are sent

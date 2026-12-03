@@ -2,36 +2,24 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, Check, ExternalLink, Folder } from 'lucide-react';
+import { Copy, Check, ExternalLink } from 'lucide-react';
 import { Item } from '@/types/dashboard';
-import { useDashboardContext } from '@/context/DashboardContext';
 import { highlightCode } from '@/lib/syntaxHighlighter';
-import { getCollectionThemeColor } from '@/lib/utils';
-import { getTagColor } from '@/lib/tag-colors';
+import { getLanguageLabel } from '@/lib/languages';
 import { DynamicIcon } from '../DynamicIcon';
 import ItemAiActions from './ItemAiActions';
+import { CollectionChips, TagChip } from './ItemChips';
+import { CODE_SURFACE, DESCRIPTION_ACCENT, SECTION_LABEL, typeColorStyle } from './item-styles';
 
 interface ItemDetailViewProps {
   item: Item;
   proMode: boolean;
 }
 
-const SECTION_LABEL = 'text-[10px] font-bold text-zinc-500 uppercase tracking-widest';
-
-// Neutral fallback when a collection isn't in the loaded list
-const NEUTRAL_COLOR = 'var(--color-tag-neutral)';
-
-// Tinted chip driven by a --chip-color CSS variable
-const CHIP =
-  'text-(--chip-color) bg-[color-mix(in_srgb,var(--chip-color)_10%,transparent)] border border-[color-mix(in_srgb,var(--chip-color)_28%,transparent)]';
-
-const chipStyle = (color: string) => ({ '--chip-color': color }) as React.CSSProperties;
-
 const formatBytes = (bytes?: number) => (bytes ? `${(bytes / 1024).toFixed(1)} KB` : 'File asset');
 
 // Read-only body of the item drawer
 export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
-  const { collections } = useDashboardContext();
   const [copied, setCopied] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -55,17 +43,12 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
     }
   };
 
-  const collectionColor = (id: string) => {
-    const col = collections.find((c) => c.id === id);
-    return col ? getCollectionThemeColor(col) : NEUTRAL_COLOR;
-  };
-
   return (
-    <div className="space-y-6" style={{ '--type-color': item.itemType.color } as React.CSSProperties}>
+    <div className="space-y-6" style={typeColorStyle(item.itemType.color)}>
       {item.description && (
         <section className="space-y-1.5">
           <h3 className={SECTION_LABEL}>Description</h3>
-          <p className="text-sm text-zinc-200 leading-relaxed p-3 rounded-r-xl rounded-l-sm border border-l-[3px] border-[color-mix(in_srgb,var(--type-color)_18%,transparent)] border-l-(--type-color) bg-[color-mix(in_srgb,var(--type-color)_7%,transparent)]">
+          <p className={`text-sm text-zinc-200 leading-relaxed p-3 ${DESCRIPTION_ACCENT}`}>
             {item.description}
           </p>
         </section>
@@ -77,7 +60,7 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
             <h3 className={SECTION_LABEL}>Content</h3>
             {showLanguage && (
               <span className="text-[9px] font-mono bg-zinc-900 border border-zinc-800/80 rounded px-1.5 py-0.5 text-zinc-400 uppercase tracking-wider font-semibold">
-                {item.language}
+                {getLanguageLabel(item.language ?? '')}
               </span>
             )}
           </div>
@@ -96,7 +79,7 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
 
         {item.contentType === 'TEXT' && (
           item.content ? (
-            <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/90 p-4 font-mono text-xs overflow-x-auto text-zinc-200 leading-relaxed shadow-inner">
+            <div className={`${CODE_SURFACE} p-4 font-mono text-xs overflow-x-auto text-zinc-200 leading-relaxed`}>
               <pre className="whitespace-pre">
                 <code dangerouslySetInnerHTML={{ __html: highlightCode(item.content, item.language || 'plaintext') }} />
               </pre>
@@ -136,9 +119,7 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
           <h3 className={SECTION_LABEL}>Tags</h3>
           <div className="flex flex-wrap gap-1.5">
             {item.tags.map((t) => (
-              <span key={t.id} style={chipStyle(getTagColor(t.name))} className={`${CHIP} px-2.5 py-1 rounded-md font-mono text-xs`}>
-                #{t.name}
-              </span>
+              <TagChip key={t.id} name={t.name} />
             ))}
           </div>
         </section>
@@ -147,18 +128,7 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
       {item.collections.length > 0 && (
         <section className="space-y-1.5">
           <h3 className={SECTION_LABEL}>Collections</h3>
-          <div className="flex flex-wrap gap-2">
-            {item.collections.map((c) => (
-              <span
-                key={c.id}
-                style={chipStyle(collectionColor(c.id))}
-                className={`${CHIP} flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium`}
-              >
-                <Folder className="h-3.5 w-3.5 fill-[color-mix(in_srgb,var(--chip-color)_25%,transparent)]" aria-hidden="true" />
-                <span className="text-zinc-200">{c.name}</span>
-              </span>
-            ))}
-          </div>
+          <CollectionChips collections={item.collections} />
         </section>
       )}
 
