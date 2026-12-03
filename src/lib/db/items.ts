@@ -1,7 +1,7 @@
 import { prisma } from '../prisma';
 import { Item, ItemSummary } from '@/types/dashboard';
 import { mapItem, mapItemSummary } from '../utils';
-import type { UpdateItemData } from '../item-schema';
+import { getEditableFields, type CreateItemData, type UpdateItemData } from '../item-schema';
 
 // Fields a card needs. `content` is only read to build the preview on the server;
 // the full text never reaches the browser from list queries.
@@ -110,4 +110,37 @@ export async function updateItem(id: string, userId: string, data: UpdateItemDat
 
     return mapItem(dbItem);
   });
+}
+
+// Create an item of a system type for its owner, with its tags.
+// Fields that don't apply to the type are not stored. Returns the new item's detail,
+// or null when the system type doesn't exist.
+export async function createItem(userId: string, data: CreateItemData): Promise<Item | null> {
+  const itemType = await prisma.itemType.findFirst({
+    where: { name: data.type, isSystem: true },
+    select: { id: true },
+  });
+  if (!itemType) return null;
+
+  const fields = getEditableFields(data.type);
+  const dbItem = await prisma.item.create({
+    data: {
+      title: data.title,
+      description: data.description ?? null,
+      contentType: fields.url ? 'URL' : 'TEXT',
+      content: fields.content ? data.content ?? null : null,
+      language: fields.language ? data.language ?? null : null,
+      url: fields.url ? data.url ?? null : null,
+      userId,
+      itemTypeId: itemType.id,
+      tags: {
+        create: data.tags.map((name) => ({
+          tag: { connectOrCreate: { where: { name }, create: { name } } },
+        })),
+      },
+    },
+    include: ITEM_DETAIL_INCLUDE,
+  });
+
+  return mapItem(dbItem);
 }

@@ -94,5 +94,42 @@ export function buildUpdatePayload(typeName: string, draft: ItemDraft): UpdateIt
   };
 }
 
+// System types that can be created from the New Item dialog (file / image need uploads)
+export const CREATABLE_ITEM_TYPES = ['snippet', 'prompt', 'command', 'note', 'link'] as const;
+export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];
+
+export function isCreatableItemType(value: string): value is CreatableItemType {
+  return (CREATABLE_ITEM_TYPES as readonly string[]).includes(value);
+}
+
+// Payload accepted by the createItem server action: the edit fields plus the type.
+// A link needs a URL; fields that don't apply to the type are ignored by the query.
+export const createItemSchema = updateItemSchema
+  .extend({
+    type: z.enum(CREATABLE_ITEM_TYPES, { message: 'Choose an item type' }),
+  })
+  .superRefine((data, ctx) => {
+    if (data.type === 'link' && !data.url) {
+      ctx.addIssue({ code: 'custom', path: ['url'], message: 'URL is required' });
+    }
+  });
+
+export type CreateItemInput = z.input<typeof createItemSchema>;
+export type CreateItemData = z.output<typeof createItemSchema>;
+
+export const EMPTY_ITEM_DRAFT: ItemDraft = {
+  title: '',
+  description: '',
+  content: '',
+  language: '',
+  url: '',
+  tags: '',
+};
+
+// Server action payload for a new item: only the fields that apply to the type are sent
+export function buildCreatePayload(type: CreatableItemType, draft: ItemDraft): CreateItemInput {
+  return { type, ...buildUpdatePayload(type, draft) };
+}
+
 // Item ids are cuids; anything empty or absurdly long is rejected before hitting the database
 export const itemIdSchema = z.string().trim().min(1, 'Item id is required').max(64, 'Invalid item id');

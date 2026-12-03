@@ -2,13 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const prismaMock = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), findFirst: vi.fn() },
-  item: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+  item: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
+  itemType: { findFirst: vi.fn() },
   $transaction: vi.fn(),
 }));
 
 vi.mock('../prisma', () => ({ prisma: prismaMock }));
 
-import { getItems, getItemById, updateItem, deleteItem } from './items';
+import { getItems, getItemById, updateItem, deleteItem, createItem } from './items';
 
 function buildDbItem(overrides: Record<string, unknown> = {}) {
   return {
@@ -304,5 +305,92 @@ describe('deleteItem', () => {
     prismaMock.item.deleteMany.mockRejectedValue(new Error('db down'));
 
     await expect(deleteItem('item-1', 'user-1')).rejects.toThrow('db down');
+  });
+});
+
+describe('createItem', () => {
+  const snippetData = {
+    type: 'snippet' as const,
+    title: 'Hook',
+    description: 'desc',
+    content: 'const x = 1;',
+    language: 'ts',
+    url: 'https://ignored.dev',
+    tags: ['react', 'hooks'],
+  };
+
+  it('looks up the system type and creates the item with its tags for the user', async () => {
+    prismaMock.itemType.findFirst.mockResolvedValue({ id: 'type-1' });
+    prismaMock.item.create.mockResolvedValue(buildDbItem());
+
+    const item = await createItem('user-1', snippetData);
+
+    expect(prismaMock.itemType.findFirst).toHaveBeenCalledWith({
+      where: { name: 'snippet', isSystem: true },
+      select: { id: true },
+    });
+    const args = prismaMock.item.create.mock.calls[0][0];
+    expect(args.data).toEqual({
+      title: 'Hook',
+      description: 'desc',
+      contentType: 'TEXT',
+      content: 'const x = 1;',
+      language: 'ts',
+      url: null,
+      userId: 'user-1',
+      itemTypeId: 'type-1',
+      tags: {
+        create: [
+          { tag: { connectOrCreate: { where: { name: 'react' }, create: { name: 'react' } } } },
+          { tag: { connectOrCreate: { where: { name: 'hooks' }, create: { name: 'hooks' } } } },
+        ],
+      },
+    });
+    expect(item?.id).toBe('item-1');
+    expect(item?.tags).toEqual([{ id: 'tag-1', name: 'react' }]);
+  });
+
+  it('stores a link as URL content and drops text fields', async () => {
+    prismaMock.itemType.findFirst.mockResolvedValue({ id: 'type-link' });
+    prismaMock.item.create.mockResolvedValue(buildDbItem({ contentType: 'URL' }));
+
+    await createItem('user-1', { ...snippetData, type: 'link', url: 'https://nextjs.org' });
+
+    const { data } = prismaMock.item.create.mock.calls[0][0];
+    expect(data).toMatchObject({ contentType: 'URL', url: 'https://nextjs.org', content: null, language: null });
+  });
+
+  it('keeps content but drops language for a prompt', async () => {
+    prismaMock.itemType.findFirst.mockResolvedValue({ id: 'type-prompt' });
+    prismaMock.item.create.mockResolvedValue(buildDbItem());
+
+    await createItem('user-1', { ...snippetData, type: 'prompt' });
+
+    const { data } = prismaMock.item.create.mock.calls[0][0];
+    expect(data).toMatchObject({ contentType: 'TEXT', content: 'const x = 1;', language: null, url: null });
+  });
+
+  it('stores missing optional fields as null and creates no tags', async () => {
+    prismaMock.itemType.findFirst.mockResolvedValue({ id: 'type-note' });
+    prismaMock.item.create.mockResolvedValue(buildDbItem());
+
+    await createItem('user-1', { type: 'note', title: 'N', tags: [] });
+
+    const { data } = prismaMock.item.create.mock.calls[0][0];
+    expect(data).toMatchObject({ description: null, content: null, language: null, url: null, tags: { create: [] } });
+  });
+
+  it('returns null and creates nothing when the system type is missing', async () => {
+    prismaMock.itemType.findFirst.mockResolvedValue(null);
+
+    await expect(createItem('user-1', snippetData)).resolves.toBeNull();
+    expect(prismaMock.item.create).not.toHaveBeenCalled();
+  });
+
+  it('propagates database errors', async () => {
+    prismaMock.itemType.findFirst.mockResolvedValue({ id: 'type-1' });
+    prismaMock.item.create.mockRejectedValue(new Error('db down'));
+
+    await expect(createItem('user-1', snippetData)).rejects.toThrow('db down');
   });
 });

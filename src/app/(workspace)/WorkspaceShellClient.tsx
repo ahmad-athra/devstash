@@ -5,13 +5,14 @@ import { useDashboardContext } from '@/context/DashboardContext';
 import Sidebar from '@/components/dashboard/Sidebar';
 import Header from '@/components/dashboard/Header';
 import ItemDrawer from '@/components/dashboard/ItemDrawer';
+import CreateItemDialog from '@/components/dashboard/CreateItemDialog';
 import CollectionModal from '@/components/dashboard/CollectionModal';
 import ConfirmationModal from '@/components/dashboard/ConfirmationModal';
 
 export default function WorkspaceShellClient({ children }: { children: React.ReactNode }) {
   const {
     activeFilter,
-    handleOpenNewItemDrawer,
+    handleOpenNewItemDialog,
     handleOpenNewCollectionModal,
     searchQuery,
     setSearchQuery,
@@ -26,7 +27,6 @@ export default function WorkspaceShellClient({ children }: { children: React.Rea
     selectedItem,
     isDrawerOpen,
     setIsDrawerOpen,
-    handleSaveItem,
     isCollectionModalOpen,
     setIsCollectionModalOpen,
     handleSaveCollection,
@@ -52,7 +52,7 @@ export default function WorkspaceShellClient({ children }: { children: React.Rea
         {/* Navigation Header */}
         <Header 
           activeFilter={activeFilter}
-          onNewItemClick={handleOpenNewItemDrawer}
+          onNewItemClick={handleOpenNewItemDialog}
           onNewCollectionClick={handleOpenNewCollectionModal}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
@@ -72,9 +72,11 @@ export default function WorkspaceShellClient({ children }: { children: React.Rea
         isOpen={isDrawerOpen}
         item={selectedItem}
         onClose={() => setIsDrawerOpen(false)}
-        onSave={handleSaveItem}
         proMode={proMode}
       />
+
+      {/* New Item Modal */}
+      <CreateItemDialog />
 
       {/* Collection Creation Modal */}
       <CollectionModal 

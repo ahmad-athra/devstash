@@ -1,11 +1,33 @@
 "use server";
 
 import { auth } from "@/auth";
-import { deleteItem as deleteItemQuery, updateItem as updateItemQuery } from "@/lib/db/items";
-import { itemIdSchema, updateItemSchema, type UpdateItemInput } from "@/lib/item-schema";
+import type { z } from "zod";
+import {
+  createItem as createItemQuery,
+  deleteItem as deleteItemQuery,
+  updateItem as updateItemQuery,
+} from "@/lib/db/items";
+import {
+  createItemSchema,
+  itemIdSchema,
+  updateItemSchema,
+  type CreateItemInput,
+  type UpdateItemInput,
+} from "@/lib/item-schema";
 import type { Item } from "@/types/dashboard";
 
 export type ItemFieldErrors = Partial<Record<keyof UpdateItemInput, string[]>>;
+export type CreateItemFieldErrors = Partial<Record<keyof CreateItemInput, string[]>>;
+
+// Group Zod issues by their top-level field
+function toFieldErrors<K extends string>(issues: z.core.$ZodIssue[]): Partial<Record<K, string[]>> {
+  const fieldErrors: Partial<Record<K, string[]>> = {};
+  for (const issue of issues) {
+    const field = issue.path[0] as K;
+    (fieldErrors[field] ??= []).push(issue.message);
+  }
+  return fieldErrors;
+}
 
 export type UpdateItemResult =
   | { success: true; data: Item; error?: undefined }
@@ -21,15 +43,10 @@ export async function updateItem(itemId: string, data: UpdateItemInput): Promise
 
     const parsed = updateItemSchema.safeParse(data);
     if (!parsed.success) {
-      const fieldErrors: ItemFieldErrors = {};
-      for (const issue of parsed.error.issues) {
-        const field = issue.path[0] as keyof UpdateItemInput;
-        (fieldErrors[field] ??= []).push(issue.message);
-      }
       return {
         success: false,
         error: parsed.error.issues[0]?.message ?? "Invalid item data",
-        fieldErrors,
+        fieldErrors: toFieldErrors<keyof UpdateItemInput>(parsed.error.issues),
       };
     }
 
@@ -73,5 +90,38 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   } catch (error) {
     console.error("[ITEM_DELETE]", error);
     return { success: false, error: "Could not delete the item. Please try again." };
+  }
+}
+
+export type CreateItemResult =
+  | { success: true; data: Item; error?: undefined }
+  | { success: false; data?: undefined; error: string; fieldErrors?: CreateItemFieldErrors };
+
+export async function createItem(data: CreateItemInput): Promise<CreateItemResult> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) {
+      return { success: false, error: "You must be signed in to create items" };
+    }
+
+    const parsed = createItemSchema.safeParse(data);
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "Invalid item data",
+        fieldErrors: toFieldErrors<keyof CreateItemInput>(parsed.error.issues),
+      };
+    }
+
+    const created = await createItemQuery(userId, parsed.data);
+    if (!created) {
+      return { success: false, error: "Item type not found" };
+    }
+
+    return { success: true, data: created };
+  } catch (error) {
+    console.error("[ITEM_CREATE]", error);
+    return { success: false, error: "Could not create the item. Please try again." };
   }
 }

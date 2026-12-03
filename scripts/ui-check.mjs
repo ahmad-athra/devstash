@@ -288,6 +288,29 @@ async function main() {
             await page.locator('[data-slot="sheet-content"]').waitFor({ state: 'detached' }).catch(() => {});
           }
         }
+
+        // New Item dialog (header "Add item"): the dialog, then its type dropdown open (nothing is created)
+        const addButton = page.locator('header button[aria-label="Add item"]');
+        if (!SIGNED_OUT && (await addButton.isVisible().catch(() => false))) {
+          await addButton.click();
+          const dialog = page.locator('[data-slot="dialog-content"]');
+          await dialog.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
+          await page.waitForTimeout(200);
+          results.push(await captureScreen(page, `${name}-new-item`, viewportName, consoleErrors));
+
+          const typeTrigger = dialog.locator('[data-slot="select-trigger"]');
+          if (await typeTrigger.isVisible().catch(() => false)) {
+            await typeTrigger.click();
+            await page.locator('[data-slot="select-content"]').waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
+            await page.waitForTimeout(200);
+            results.push(await captureScreen(page, `${name}-new-item-types`, viewportName, consoleErrors));
+            await page.keyboard.press('Escape');
+            await page.locator('[data-slot="select-content"]').waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {});
+          }
+
+          await page.keyboard.press('Escape');
+          await dialog.waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {});
+        }
       }
       await context.close();
     }
