@@ -146,7 +146,9 @@ export default function ItemDrawer({ isOpen, item, onClose, proMode }: ItemDrawe
 
   const handleConfirmDelete = async () => {
     if (!item || isDeleting) return;
-    const { id, title } = item;
+    // The list copy has the latest title; `item` is the card the drawer was opened from (stale after an edit)
+    const { id } = item;
+    const title = summary?.title ?? item.title;
 
     setIsDeleting(true);
     try {

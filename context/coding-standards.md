@@ -108,3 +108,15 @@ We use [Vitest](https://vitest.dev/) for unit tests (config: `vitest.config.mts`
 - **Module-level state:** if a module caches clients at import time (e.g. `rate-limit.ts`), call `vi.resetModules()` and re-import it inside each test.
 - **Coverage expectation:** every new or changed server action or utility gets tests for its happy path, edge cases and error handling.
 - **Commands:** `pnpm test` (single run) and `pnpm test:watch` (watch mode).
+
+## E2E Tests
+
+We use [Playwright](https://playwright.dev/) (`@playwright/test`, config: `playwright.config.ts`) for end-to-end tests that drive the real app in a browser. CI runs them on every push and pull request (`.github/workflows/ci.yml`).
+
+- **Scope:** critical user flows only (create / edit / delete, auth, navigation users depend on). Logic belongs in Vitest unit tests; layouts belong to `pnpm ui:check`.
+- **Location:** `e2e/<flow>.spec.ts`, shared helpers in `e2e/support/`. Sign-in happens once in `e2e/auth.setup.ts` and every spec reuses the saved session.
+- **Selectors:** by role and accessible name (`getByRole`, `getByLabel`). No CSS classes or generated ids. If an element has no accessible name, add an `aria-label` to the component.
+- **Test data:** unique names per run (e.g. a `Date.now()` suffix), cleaned up in `afterEach` even when a test fails. Never depend on or change seeded demo data.
+- **No sleeps:** no `waitForTimeout`; use web-first assertions (`expect(locator).toBeVisible()`).
+- **Credentials and database:** `E2E_EMAIL` / `E2E_PASSWORD` from `.env` locally and from GitHub secrets in CI; never in spec files. Never run against production: locally the `development` Neon branch, in CI a dedicated CI branch that is migrated and seeded before the run.
+- **Commands:** `pnpm test:e2e` (headless; reuses a running dev server or starts one) and `pnpm test:e2e:ui` (Playwright UI mode). Locally the tests use the installed Edge; set `E2E_BROWSER_CHANNEL` to change it.

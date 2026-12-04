@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/../../../node_modules/@playwright/mcp/cli.js",
+        "--browser",
+        "chrome",
+        "--output-dir",
+        "${PLUGIN_ROOT}/../../../.playwright-mcp"
+      ],
+      "cwd": "${PLUGIN_ROOT}/../../.."
+    }
+  }
+}

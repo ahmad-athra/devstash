@@ -50,3 +50,11 @@ next-env.d.ts
 
 # personal notes (contains credentials)
 notes.md
+
+# playwright mcp output (screenshots, traces)
+.playwright-mcp/
+
+# playwright e2e output
+/test-results/
+/playwright-report/
+/e2e/.auth/
