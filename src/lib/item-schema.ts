@@ -9,6 +9,18 @@ const optionalText = z
   .nullish()
   .transform((value) => (value ? value : null));
 
+export const MAX_FILE_NAME_LENGTH = 100;
+// Characters that aren't allowed in file names on common systems
+const INVALID_FILE_NAME_CHARS = /[/\\:*?"<>|]/;
+const hasInvalidFileNameChars = (value: string) =>
+  INVALID_FILE_NAME_CHARS.test(value) || [...value].some((char) => char.charCodeAt(0) < 32);
+
+// Optional snippet file name (e.g. "useDebounce.ts"), shown in the code editor header and image export
+const fileNameField = optionalText
+  .refine((value) => value === null || value.length <= MAX_FILE_NAME_LENGTH, `File name must be ${MAX_FILE_NAME_LENGTH} characters or less`)
+  .refine((value) => value === null || !hasInvalidFileNameChars(value), 'File name can\'t contain / \\ : * ? " < > |')
+  .refine((value) => value === null || !/^\.+$/.test(value), 'Enter a valid file name');
+
 // Payload accepted by the updateItem server action. Omitted (undefined) optional
 // fields are left untouched; null or blank clears them.
 export const updateItemSchema = z.object({
@@ -20,6 +32,7 @@ export const updateItemSchema = z.object({
   language: optionalText
     .refine((value) => value === null || isSupportedLanguage(value), 'Choose a language from the list')
     .optional(),
+  fileName: fileNameField.optional(),
   url: z
     .string()
     .trim()
@@ -40,17 +53,24 @@ export type UpdateItemData = z.output<typeof updateItemSchema>;
 const CONTENT_TYPES = new Set(['snippet', 'prompt', 'command', 'note']);
 const LANGUAGE_TYPES = new Set(['snippet', 'command']);
 const URL_TYPES = new Set(['link']);
+const FILE_NAME_TYPES = new Set(['snippet']);
 
 export interface EditableFields {
   content: boolean;
   language: boolean;
   url: boolean;
+  fileName: boolean;
 }
 
 // Which type-specific fields the edit form shows for an item type
 export function getEditableFields(typeName: string): EditableFields {
   const key = typeName.toLowerCase();
-  return { content: CONTENT_TYPES.has(key), language: LANGUAGE_TYPES.has(key), url: URL_TYPES.has(key) };
+  return {
+    content: CONTENT_TYPES.has(key),
+    language: LANGUAGE_TYPES.has(key),
+    url: URL_TYPES.has(key),
+    fileName: FILE_NAME_TYPES.has(key),
+  };
 }
 
 // Edit form state: plain strings for controlled inputs, tags as a list
@@ -59,6 +79,7 @@ export interface ItemDraft {
   description: string;
   content: string;
   language: string;
+  fileName: string;
   url: string;
   tags: string[];
 }
@@ -68,6 +89,7 @@ interface DraftSource {
   description?: string;
   content?: string;
   language?: string;
+  fileName?: string;
   url?: string;
   tags: { name: string }[];
 }
@@ -78,6 +100,7 @@ export function createItemDraft(item: DraftSource): ItemDraft {
     description: item.description ?? '',
     content: item.content ?? '',
     language: item.language ?? '',
+    fileName: item.fileName ?? '',
     url: item.url ?? '',
     tags: item.tags.map((t) => t.name),
   };
@@ -95,6 +118,7 @@ export function buildUpdatePayload(typeName: string, draft: ItemDraft, original?
     tags: draft.tags,
     ...(fields.content && { content: draft.content }),
     ...(fields.language && languageChanged && { language: draft.language }),
+    ...(fields.fileName && { fileName: draft.fileName }),
     ...(fields.url && { url: draft.url }),
   };
 }
@@ -130,6 +154,7 @@ export const EMPTY_ITEM_DRAFT: ItemDraft = {
   description: '',
   content: '',
   language: '',
+  fileName: '',
   url: '',
   tags: [],
 };

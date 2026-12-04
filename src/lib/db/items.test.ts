@@ -104,6 +104,20 @@ describe('updateItem', () => {
     expect(item).toMatchObject({ id: 'item-1', tags: [{ id: 'tag-1', name: 'react' }] });
   });
 
+  it('sets, clears or leaves the file name as given', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({ id: 'item-1' });
+    prismaMock.item.update.mockResolvedValue(buildDbItem());
+
+    await updateItem('item-1', 'user-1', { ...data, fileName: 'hook.ts' });
+    await updateItem('item-1', 'user-1', { ...data, fileName: null });
+    await updateItem('item-1', 'user-1', data);
+
+    const [set, cleared, untouched] = prismaMock.item.update.mock.calls.map((call) => call[0].data);
+    expect(set.fileName).toBe('hook.ts');
+    expect(cleared.fileName).toBeNull();
+    expect(untouched.fileName).toBeUndefined();
+  });
+
   it('clears all tags when given an empty array', async () => {
     prismaMock.item.findFirst.mockResolvedValue({ id: 'item-1' });
     prismaMock.item.update.mockResolvedValue(buildDbItem({ tags: [] }));
@@ -336,6 +350,7 @@ describe('createItem', () => {
       contentType: 'TEXT',
       content: 'const x = 1;',
       language: 'ts',
+      fileName: null,
       url: null,
       userId: 'user-1',
       itemTypeId: 'type-1',
@@ -358,6 +373,26 @@ describe('createItem', () => {
 
     const { data } = prismaMock.item.create.mock.calls[0][0];
     expect(data).toMatchObject({ contentType: 'URL', url: 'https://nextjs.org', content: null, language: null });
+  });
+
+  it('stores the file name for a snippet', async () => {
+    prismaMock.itemType.findFirst.mockResolvedValue({ id: 'type-1' });
+    prismaMock.item.create.mockResolvedValue(buildDbItem());
+
+    await createItem('user-1', { ...snippetData, fileName: 'hook.ts' });
+
+    const { data } = prismaMock.item.create.mock.calls[0][0];
+    expect(data).toMatchObject({ fileName: 'hook.ts' });
+  });
+
+  it('drops the file name for types other than snippet', async () => {
+    prismaMock.itemType.findFirst.mockResolvedValue({ id: 'type-command' });
+    prismaMock.item.create.mockResolvedValue(buildDbItem());
+
+    await createItem('user-1', { ...snippetData, type: 'command', language: 'bash', fileName: 'run.sh' });
+
+    const { data } = prismaMock.item.create.mock.calls[0][0];
+    expect(data).toMatchObject({ fileName: null, language: 'bash' });
   });
 
   it('keeps content but drops language for a prompt', async () => {

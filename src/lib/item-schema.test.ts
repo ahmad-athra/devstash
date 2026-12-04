@@ -10,6 +10,7 @@ import {
   isCreatableItemType,
   EMPTY_ITEM_DRAFT,
   type ItemDraft,
+  MAX_FILE_NAME_LENGTH,
 } from './item-schema';
 
 describe('updateItemSchema', () => {
@@ -132,22 +133,64 @@ describe('updateItemSchema language', () => {
   });
 });
 
+describe('updateItemSchema fileName', () => {
+  const parse = (fileName: unknown) => updateItemSchema.safeParse({ title: 't', tags: [], fileName });
+  const message = (fileName: unknown) => {
+    const result = parse(fileName);
+    return result.success ? null : result.error.issues[0]?.message;
+  };
+
+  it('accepts and trims a normal file name', () => {
+    expect(updateItemSchema.parse({ title: 't', tags: [], fileName: '  useDebounce.ts ' }).fileName).toBe('useDebounce.ts');
+    expect(parse('Dockerfile').success).toBe(true);
+    expect(parse('.env.local').success).toBe(true);
+    expect(parse('my file (1).tsx').success).toBe(true);
+  });
+
+  it('clears the file name with a blank or null value and leaves it alone when omitted', () => {
+    expect(updateItemSchema.parse({ title: 't', tags: [], fileName: '   ' }).fileName).toBeNull();
+    expect(updateItemSchema.parse({ title: 't', tags: [], fileName: null }).fileName).toBeNull();
+    expect(updateItemSchema.parse({ title: 't', tags: [] }).fileName).toBeUndefined();
+  });
+
+  it('rejects path separators and reserved characters', () => {
+    for (const name of ['src/app.ts', 'a\b.ts', 'c:app.ts', 'what?.ts', 'a*b', '<x>.ts', 'a|b', 'say"hi".ts']) {
+      expect(message(name)).toMatch(/File name can't contain/);
+    }
+  });
+
+  it('rejects control characters', () => {
+    expect(message('bad\u0007name.ts')).toMatch(/File name can't contain/);
+    expect(message('tab\tname.ts')).toMatch(/File name can't contain/);
+  });
+
+  it('rejects names made only of dots', () => {
+    expect(message('.')).toBe('Enter a valid file name');
+    expect(message('..')).toBe('Enter a valid file name');
+  });
+
+  it('caps the length', () => {
+    expect(parse('a'.repeat(MAX_FILE_NAME_LENGTH)).success).toBe(true);
+    expect(message('a'.repeat(MAX_FILE_NAME_LENGTH + 1))).toMatch(/characters or less/);
+  });
+});
+
 describe('getEditableFields', () => {
   it.each([
-    ['snippet', { content: true, language: true, url: false }],
-    ['command', { content: true, language: true, url: false }],
-    ['prompt', { content: true, language: false, url: false }],
-    ['note', { content: true, language: false, url: false }],
-    ['link', { content: false, language: false, url: true }],
-    ['file', { content: false, language: false, url: false }],
-    ['image', { content: false, language: false, url: false }],
-    ['unknown', { content: false, language: false, url: false }],
+    ['snippet', { content: true, language: true, url: false, fileName: true }],
+    ['command', { content: true, language: true, url: false, fileName: false }],
+    ['prompt', { content: true, language: false, url: false, fileName: false }],
+    ['note', { content: true, language: false, url: false, fileName: false }],
+    ['link', { content: false, language: false, url: true, fileName: false }],
+    ['file', { content: false, language: false, url: false, fileName: false }],
+    ['image', { content: false, language: false, url: false, fileName: false }],
+    ['unknown', { content: false, language: false, url: false, fileName: false }],
   ])('%s', (type, expected) => {
     expect(getEditableFields(type)).toEqual(expected);
   });
 
   it('is case-insensitive', () => {
-    expect(getEditableFields('Snippet')).toEqual({ content: true, language: true, url: false });
+    expect(getEditableFields('Snippet')).toEqual({ content: true, language: true, url: false, fileName: true });
     expect(getEditableFields('LINK').url).toBe(true);
   });
 });
@@ -156,7 +199,7 @@ describe('createItemDraft', () => {
   it('maps missing optional values to empty strings and lists tag names', () => {
     expect(
       createItemDraft({ title: 'T', tags: [{ name: 'a' }, { name: 'b' }] }),
-    ).toEqual({ title: 'T', description: '', content: '', language: '', url: '', tags: ['a', 'b'] });
+    ).toEqual({ title: 'T', description: '', content: '', language: '', fileName: '', url: '', tags: ['a', 'b'] });
   });
 
   it('copies provided values', () => {
@@ -166,6 +209,7 @@ describe('createItemDraft', () => {
         description: 'D',
         content: 'C',
         language: 'ts',
+        fileName: 'app.ts',
         url: 'https://x.io',
         tags: [],
       }),
@@ -174,6 +218,7 @@ describe('createItemDraft', () => {
       description: 'D',
       content: 'C',
       language: 'ts',
+      fileName: 'app.ts',
       url: 'https://x.io',
       tags: [],
     });
@@ -181,7 +226,7 @@ describe('createItemDraft', () => {
 });
 
 describe('buildUpdatePayload with the original draft', () => {
-  const original: ItemDraft = { title: 'T', description: '', content: 'C', language: 'hcl', url: '', tags: [] };
+  const original: ItemDraft = { title: 'T', description: '', content: 'C', language: 'hcl', fileName: '', url: '', tags: [] };
 
   it('leaves out an unchanged language so a legacy value is kept', () => {
     expect(buildUpdatePayload('snippet', { ...original, title: 'New' }, original)).not.toHaveProperty('language');
@@ -202,18 +247,26 @@ describe('buildUpdatePayload', () => {
     description: 'D',
     content: 'C',
     language: 'ts',
+    fileName: 'app.ts',
     url: 'https://x.io',
     tags: ['a', 'b'],
   };
 
-  it('includes content and language for snippets, not url', () => {
+  it('includes content, language and file name for snippets, not url', () => {
     expect(buildUpdatePayload('snippet', draft)).toEqual({
       title: 'T',
       description: 'D',
       tags: ['a', 'b'],
       content: 'C',
       language: 'ts',
+      fileName: 'app.ts',
     });
+  });
+
+  it('sends the file name for snippets only', () => {
+    for (const type of ['command', 'prompt', 'note', 'link']) {
+      expect(buildUpdatePayload(type, draft)).not.toHaveProperty('fileName');
+    }
   });
 
   it('includes content only for prompts and notes', () => {
@@ -370,17 +423,19 @@ describe('buildCreatePayload', () => {
     description: 'D',
     content: 'C',
     language: 'L',
+    fileName: 'app.ts',
     url: 'https://x.dev',
     tags: ['a', 'b'],
   };
 
-  it('sends content and language for a snippet, not the URL', () => {
+  it('sends content, language and file name for a snippet, not the URL', () => {
     expect(buildCreatePayload('snippet', draft)).toEqual({
       type: 'snippet',
       title: 'T',
       description: 'D',
       content: 'C',
       language: 'L',
+      fileName: 'app.ts',
       tags: ['a', 'b'],
     });
   });

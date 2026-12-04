@@ -18,8 +18,11 @@
   --color-main-bg-dark: #09090b;
   --color-card-bg-dark: #161619;
   --color-border-dark: #27272a;
+}
 
-  /* Notion / GitHub Dark syntax highlighting design tokens */
+/* Notion / GitHub Dark syntax highlighting design tokens (Prism and the Monaco code editor).
+   `static` because the code editor reads them at runtime. */
+@theme static {
   --color-code-comment: #71717a;
   --color-code-keyword: #ff7b72;
   --color-code-string: #a5d6ff;
@@ -41,6 +44,24 @@
   --color-glass-tint: rgb(120 140 255 / 0.06);
   --color-glass-scrim: rgb(8 8 12 / 0.14);
   --color-glass-shade: rgb(0 0 0 / 0.38);
+}
+
+/* Code editor (Monaco, src/lib/code-editor.ts) and its macOS window dots.
+   `static` because Monaco reads them at runtime; Monaco only accepts hex colors. */
+@theme static {
+  --color-code-editor-line-number: #52525b;
+  --color-code-editor-line-number-active: #a1a1aa;
+  --color-code-editor-cursor: #e4e4e7;
+  --color-code-editor-selection: #3b82f640;
+  --color-code-editor-selection-inactive: #3b82f620;
+  --color-code-editor-line-highlight: #ffffff08;
+  --color-code-editor-indent-guide: #27272a;
+  --color-code-editor-scrollbar: #3f3f4699;
+  --color-code-editor-scrollbar-hover: #52525bcc;
+  --color-code-editor-scrollbar-active: #71717acc;
+  --color-window-close: #ff5f57;
+  --color-window-minimize: #febc2e;
+  --color-window-maximize: #28c840;
 }
 
 /* Tag chip palette: each tag name always maps to the same hue (see src/lib/tag-colors.ts).
@@ -432,4 +453,46 @@ html {
   .landing-float {
     animation: none;
   }
+}
+
+/* Code image export (src/lib/code-image.ts): backgrounds behind the window ... */
+:root {
+  --code-image-bg-aurora: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%);
+  --code-image-bg-sunset: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
+  --code-image-bg-ocean: linear-gradient(135deg, #06b6d4 0%, #3b82f6 55%, #6366f1 100%);
+  --code-image-bg-forest: linear-gradient(135deg, #10b981 0%, #0d9488 50%, #0e7490 100%);
+  --code-image-bg-candy: linear-gradient(135deg, #f9a8d4 0%, #c4b5fd 50%, #93c5fd 100%);
+  --code-image-bg-midnight: linear-gradient(135deg, #1e1b4b 0%, #0f172a 60%, #020617 100%);
+  --code-image-bg-graphite: linear-gradient(135deg, #3f3f46 0%, #18181b 100%);
+}
+
+/* ... and the window themes. The light theme also swaps the syntax colors. */
+.code-image-theme-dark {
+  --code-window-bg: #0f0f12;
+  --code-window-border: rgb(255 255 255 / 0.1);
+  --code-window-title: #a1a1aa;
+  --code-window-gutter: #52525b;
+}
+
+.code-image-theme-midnight {
+  --code-window-bg: #0b1120;
+  --code-window-border: rgb(148 163 184 / 0.18);
+  --code-window-title: #94a3b8;
+  --code-window-gutter: #475569;
+}
+
+.code-image-theme-light {
+  --code-window-bg: #ffffff;
+  --code-window-border: rgb(0 0 0 / 0.08);
+  --code-window-title: #52525b;
+  --code-window-gutter: #a1a1aa;
+  --color-code-comment: #6a737d;
+  --color-code-keyword: #d73a49;
+  --color-code-string: #032f62;
+  --color-code-number: #005cc5;
+  --color-code-operator: #24292e;
+  --color-code-punctuation: #586069;
+  --color-code-function: #6f42c1;
+  --color-code-class-name: #005cc5;
+  --color-code-variable: #e36209;
 }
