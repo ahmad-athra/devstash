@@ -98,6 +98,7 @@ export async function updateItem(id: string, userId: string, data: UpdateItemDat
         description: data.description,
         content: data.content,
         language: data.language,
+        fileName: data.fileName,
         url: data.url,
         tags: {
           deleteMany: {},
@@ -131,6 +132,7 @@ export async function createItem(userId: string, data: CreateItemData): Promise<
       contentType: fields.url ? 'URL' : 'TEXT',
       content: fields.content ? data.content ?? null : null,
       language: fields.language ? data.language ?? null : null,
+      fileName: fields.fileName ? data.fileName ?? null : null,
       url: fields.url ? data.url ?? null : null,
       userId,
       itemTypeId: itemType.id,

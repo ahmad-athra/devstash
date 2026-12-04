@@ -6,6 +6,8 @@ import { Copy, Check, ExternalLink } from 'lucide-react';
 import { Item } from '@/types/dashboard';
 import { highlightCode } from '@/lib/syntaxHighlighter';
 import { getLanguageLabel } from '@/lib/languages';
+import { isCodeEditorType } from '@/lib/code-editor';
+import CodeEditor from '@/components/editor/CodeEditor';
 import { DynamicIcon } from '../DynamicIcon';
 import ItemAiActions from './ItemAiActions';
 import { CollectionChips, TagChip } from './ItemChips';
@@ -28,7 +30,9 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
   }, []);
 
   const copyText = item.contentType === 'URL' ? item.url : item.content;
-  const showLanguage = item.contentType === 'TEXT' && item.language && item.language !== 'plaintext';
+  // Snippets and commands show their content in the code editor, which has its own language label and copy button
+  const isCode = item.contentType === 'TEXT' && isCodeEditorType(item.itemType.name);
+  const showLanguage = !isCode && item.contentType === 'TEXT' && item.language && item.language !== 'plaintext';
 
   const handleCopy = async () => {
     if (!copyText) return;
@@ -64,7 +68,7 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
               </span>
             )}
           </div>
-          {copyText && (
+          {copyText && !isCode && (
             <button
               type="button"
               onClick={handleCopy}
@@ -77,7 +81,18 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
           )}
         </div>
 
-        {item.contentType === 'TEXT' && (
+        {isCode && item.content && (
+          <CodeEditor
+            value={item.content}
+            language={item.language}
+            fileName={item.fileName}
+            title={item.title}
+            ariaLabel="Content"
+            readOnly
+          />
+        )}
+
+        {item.contentType === 'TEXT' && !(isCode && item.content) && (
           item.content ? (
             <div className={`${CODE_SURFACE} p-4 font-mono text-xs overflow-x-auto text-zinc-200 leading-relaxed`}>
               <pre className="whitespace-pre">

@@ -5,6 +5,8 @@ import { Link as LinkIcon } from 'lucide-react';
 import type { ItemFieldErrors } from '@/actions/items';
 import { getEditableFields, type ItemDraft } from '@/lib/item-schema';
 import { getLanguageLabel, getLanguageOptions } from '@/lib/languages';
+import { isCodeEditorType } from '@/lib/code-editor';
+import CodeEditor from '@/components/editor/CodeEditor';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CollectionChips } from './ItemChips';
 import TagsInput from './TagsInput';
@@ -105,14 +107,37 @@ export default function ItemEditForm({
         <FieldError id={`${formId}-description-error`} messages={errors.description} />
       </div>
 
-      {fields.content && (
+      {fields.content && isCodeEditorType(typeName) && (
+        <div className="space-y-1.5">
+          <span className={SECTION_LABEL}>Content</span>
+          <CodeEditor
+            value={draft.content}
+            language={draft.language}
+            onChange={(content) => onChange({ ...draft, content })}
+            ariaLabel="Content"
+            invalid={Boolean(errors.content)}
+            placeholder={typeName === 'command' ? 'e.g. git log --oneline -10' : 'Paste or write your code...'}
+            title={draft.title}
+            {...(fields.fileName && {
+              fileName: draft.fileName,
+              onFileNameChange: (fileName: string) => onChange({ ...draft, fileName }),
+              fileNameInvalid: Boolean(errors.fileName),
+              fileNameDescribedBy: errors.fileName ? `${formId}-fileName-error` : undefined,
+            })}
+          />
+          <FieldError id={`${formId}-fileName-error`} messages={errors.fileName} />
+          <FieldError id={`${formId}-content-error`} messages={errors.content} />
+        </div>
+      )}
+
+      {fields.content && !isCodeEditorType(typeName) && (
         <div className="space-y-1.5">
           <label htmlFor={`${formId}-content`} className={SECTION_LABEL}>Content</label>
           <textarea
             {...fieldProps('content')}
             value={draft.content}
             onChange={update('content')}
-            placeholder="Paste code, a prompt, a command or a note..."
+            placeholder={typeName === 'prompt' ? 'Write your prompt...' : 'Write your note...'}
             rows={10}
             spellCheck={false}
             className={`w-full ${CODE_SURFACE} border-l-[3px] border-l-(--type-color) px-3.5 py-3 text-xs font-mono leading-relaxed text-zinc-200 placeholder-zinc-600 transition-colors ${FOCUS}`}
