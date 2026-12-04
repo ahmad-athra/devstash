@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react';
 import type { editor } from 'monaco-editor';
-import { toast } from 'sonner';
-import { Check, Copy, ImageDown } from 'lucide-react';
+import { ImageDown } from 'lucide-react';
 import { getLanguageLabel } from '@/lib/languages';
 import {
   EDITOR_MIN_EDIT_HEIGHT,
@@ -17,6 +16,9 @@ import {
 } from '@/lib/code-editor';
 import LanguageIcon from './LanguageIcon';
 import CodeImageDialog from './CodeImageDialog';
+import EditorFullscreen, { useEditorFullscreen } from './EditorFullscreen';
+import { EditorCopyButton, EditorFullscreenButton } from './EditorHeaderButtons';
+import { EDITOR_FRAME, EDITOR_FRAME_BORDER, EDITOR_FRAME_INVALID, EDITOR_HEADER, EDITOR_HEADER_BUTTON } from './editor-styles';
 
 interface CodeEditorProps {
   value: string;
@@ -38,9 +40,6 @@ interface CodeEditorProps {
   /** Item title; names the exported image when there is no file name */
   title?: string | null;
 }
-
-const HEADER_BUTTON =
-  'flex size-8 shrink-0 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer';
 
 const LINE_HEIGHT = 19;
 const PADDING_Y = 12;
@@ -96,13 +95,9 @@ export default function CodeEditor({
   const minHeight = readOnly ? EDITOR_MIN_HEIGHT : EDITOR_MIN_EDIT_HEIGHT;
   const [height, setHeight] = useState(() => estimateEditorHeight(value, LINE_HEIGHT, PADDING_Y * 2, minHeight));
   const [knownLanguages, setKnownLanguages] = useState<string[] | undefined>();
-  const [copied, setCopied] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
-  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => () => {
-    if (resetTimer.current) clearTimeout(resetTimer.current);
-  }, []);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const fullscreen = useEditorFullscreen(frameRef);
 
   const languageLabel = language && language !== 'plaintext' ? getLanguageLabel(language) : null;
 
@@ -118,18 +113,33 @@ export default function CodeEditor({
     editorInstance.onDidContentSizeChange(fit);
   };
 
-  const handleCopy = async () => {
-    if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success('Copied to clipboard');
-      setCopied(true);
-      if (resetTimer.current) clearTimeout(resetTimer.current);
-      resetTimer.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error('Could not copy to clipboard');
-    }
+  const monacoLanguage = toMonacoLanguage(language, knownLanguages);
+  const editorOptions: editor.IStandaloneEditorConstructionOptions = {
+    ...EDITOR_OPTIONS,
+    ariaLabel,
+    readOnly,
+    domReadOnly: readOnly,
+    renderLineHighlight: readOnly ? 'none' : 'line',
+    contextmenu: !readOnly,
+    placeholder,
   };
+
+  const windowDots = (
+    <span className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
+      <span className="size-2.5 rounded-full bg-(--color-window-close)" />
+      <span className="size-2.5 rounded-full bg-(--color-window-minimize)" />
+      <span className="size-2.5 rounded-full bg-(--color-window-maximize)" />
+    </span>
+  );
+
+  const languageBadge = languageLabel && (
+    <span className="mr-1 flex min-w-0 items-center gap-1.5">
+      <LanguageIcon language={language} className="size-3.5" />
+      <span className="hidden truncate text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-400 min-[400px]:inline">
+        {languageLabel}
+      </span>
+    </span>
+  );
 
   const fallback = (
     <pre className="h-full w-full overflow-hidden px-4 py-3 font-mono text-xs leading-[19px] text-zinc-300 whitespace-pre">
@@ -139,20 +149,13 @@ export default function CodeEditor({
 
   return (
     <div
+      ref={frameRef}
       role="group"
       aria-label={`${ariaLabel} code editor`}
-      className={`overflow-hidden rounded-xl border bg-zinc-950/90 shadow-inner transition-colors ${
-        invalid
-          ? 'border-red-500/60'
-          : 'border-zinc-800/80 focus-within:border-[color-mix(in_srgb,var(--type-color,var(--color-zinc-600))_60%,transparent)]'
-      }`}
+      className={`${EDITOR_FRAME} ${invalid ? EDITOR_FRAME_INVALID : EDITOR_FRAME_BORDER}`}
     >
-      <div className="flex h-9 items-center gap-3 border-b border-zinc-800/80 bg-zinc-900/60 pl-3.5 pr-1">
-        <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
-          <span className="size-2.5 rounded-full bg-(--color-window-close)" />
-          <span className="size-2.5 rounded-full bg-(--color-window-minimize)" />
-          <span className="size-2.5 rounded-full bg-(--color-window-maximize)" />
-        </div>
+      <div className={`${EDITOR_HEADER} gap-3 pl-3.5 pr-1`}>
+        {windowDots}
         {onFileNameChange ? (
           <input
             type="text"
@@ -172,56 +175,64 @@ export default function CodeEditor({
           </span>
         )}
         <div className="flex shrink-0 items-center gap-0.5">
-          {languageLabel && (
-            <span className="mr-1 flex min-w-0 items-center gap-1.5">
-              <LanguageIcon language={language} className="size-3.5" />
-              <span className="hidden truncate text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-400 min-[400px]:inline">
-                {languageLabel}
-              </span>
-            </span>
-          )}
+          {languageBadge}
           <button
             type="button"
             onClick={() => setIsExportOpen(true)}
             disabled={!value}
             aria-label="Export as image"
             title="Export as image"
-            className={HEADER_BUTTON}
+            className={EDITOR_HEADER_BUTTON}
           >
             <ImageDown className="size-3.5" />
           </button>
-          <button
-            type="button"
-            onClick={handleCopy}
-            disabled={!value}
-            aria-label="Copy code"
-            title="Copy code"
-            className={HEADER_BUTTON}
-          >
-            {copied ? <Check className="size-3.5 text-green-500" /> : <Copy className="size-3.5" />}
-          </button>
+          <EditorFullscreenButton onClick={fullscreen.enter} />
+          <EditorCopyButton value={value} label="Copy code" />
         </div>
       </div>
 
       <Editor
         height={height}
         theme={MONACO_THEME}
-        language={toMonacoLanguage(language, knownLanguages)}
+        language={monacoLanguage}
         value={value}
         onChange={(next) => onChange?.(next ?? '')}
         beforeMount={handleBeforeMount}
         onMount={handleMount}
         loading={fallback}
-        options={{
-          ...EDITOR_OPTIONS,
-          ariaLabel,
-          readOnly,
-          domReadOnly: readOnly,
-          renderLineHighlight: readOnly ? 'none' : 'line',
-          contextmenu: !readOnly,
-          placeholder,
-        }}
+        options={editorOptions}
       />
+
+      <EditorFullscreen
+        open={fullscreen.open}
+        accentColor={fullscreen.accentColor}
+        onOpenChange={fullscreen.setOpen}
+        title={fileName || title || ariaLabel}
+        description={readOnly ? 'Code in fullscreen.' : 'Code editor in fullscreen.'}
+        leading={<span className="pl-1.5 pr-1">{windowDots}</span>}
+        actions={
+          <>
+            {languageBadge}
+            <EditorCopyButton value={value} label="Copy code" />
+          </>
+        }
+      >
+        <div className="min-h-0 flex-1">
+          <Editor
+            height="100%"
+            theme={MONACO_THEME}
+            language={monacoLanguage}
+            value={value}
+            onChange={(next) => onChange?.(next ?? '')}
+            beforeMount={handleBeforeMount}
+            onMount={(editorInstance) => {
+              if (!readOnly) editorInstance.focus();
+            }}
+            loading={fallback}
+            options={{ ...editorOptions, fontSize: 13, lineHeight: 20 }}
+          />
+        </div>
+      </EditorFullscreen>
 
       <CodeImageDialog
         open={isExportOpen}
