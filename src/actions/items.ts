@@ -1,33 +1,25 @@
 "use server";
 
 import { auth } from "@/auth";
-import type { z } from "zod";
 import {
   createItem as createItemQuery,
   deleteItem as deleteItemQuery,
   updateItem as updateItemQuery,
 } from "@/lib/db/items";
+import { getThumbnailKey, isUploadKind } from "@/lib/file-upload";
+import { deleteFiles } from "@/lib/storage";
 import {
   createItemSchema,
   itemIdSchema,
+  toFieldErrors,
   updateItemSchema,
+  type CreateItemFieldErrors,
   type CreateItemInput,
   type UpdateItemInput,
 } from "@/lib/item-schema";
 import type { Item } from "@/types/dashboard";
 
 export type ItemFieldErrors = Partial<Record<keyof UpdateItemInput, string[]>>;
-export type CreateItemFieldErrors = Partial<Record<keyof CreateItemInput, string[]>>;
-
-// Group Zod issues by their top-level field
-function toFieldErrors<K extends string>(issues: z.core.$ZodIssue[]): Partial<Record<K, string[]>> {
-  const fieldErrors: Partial<Record<K, string[]>> = {};
-  for (const issue of issues) {
-    const field = issue.path[0] as K;
-    (fieldErrors[field] ??= []).push(issue.message);
-  }
-  return fieldErrors;
-}
 
 export type UpdateItemResult =
   | { success: true; data: Item; error?: undefined }
@@ -86,6 +78,16 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
       return { success: false, error: "Item not found" };
     }
 
+    // The item is gone either way; a file left in storage is logged, not surfaced.
+    // An image's thumbnail goes with it (deleting a missing key is a no-op).
+    if (deleted.fileKey) {
+      try {
+        await deleteFiles([deleted.fileKey, getThumbnailKey(deleted.fileKey)]);
+      } catch (error) {
+        console.error("[ITEM_DELETE_FILE]", deleted.fileKey, error);
+      }
+    }
+
     return { success: true, data: { id: parsedId.data } };
   } catch (error) {
     console.error("[ITEM_DELETE]", error);
@@ -112,6 +114,11 @@ export async function createItem(data: CreateItemInput): Promise<CreateItemResul
         error: parsed.error.issues[0]?.message ?? "Invalid item data",
         fieldErrors: toFieldErrors<keyof CreateItemInput>(parsed.error.issues),
       };
+    }
+
+    // Files and images are uploaded and created together by POST /api/items
+    if (isUploadKind(parsed.data.type)) {
+      return { success: false, error: "Upload the file to create this item", fieldErrors: { type: ["Upload the file to create this item"] } };
     }
 
     const created = await createItemQuery(userId, parsed.data);

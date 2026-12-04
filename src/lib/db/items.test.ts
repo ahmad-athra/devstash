@@ -2,14 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const prismaMock = vi.hoisted(() => ({
   user: { findUnique: vi.fn(), findFirst: vi.fn() },
-  item: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
+  item: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn(), create: vi.fn(), count: vi.fn() },
   itemType: { findFirst: vi.fn() },
   $transaction: vi.fn(),
 }));
 
 vi.mock('../prisma', () => ({ prisma: prismaMock }));
 
-import { getItems, getItemById, updateItem, deleteItem, createItem } from './items';
+import { getItems, getItemById, updateItem, deleteItem, createItem, getItemFile } from './items';
 
 function buildDbItem(overrides: Record<string, unknown> = {}) {
   return {
@@ -235,7 +235,7 @@ describe('getItems', () => {
     expect(prismaMock.item.findMany.mock.calls[0][0].where).toEqual({ userId: 'first-id' });
   });
 
-  it('queries with select (no include) and does not select collections or fileUrl', async () => {
+  it('queries with select (no include) and does not select fileUrl or collections', async () => {
     prismaMock.item.findMany.mockResolvedValue([]);
 
     await getItems('user-1');
@@ -302,23 +302,86 @@ describe('getItems', () => {
 });
 
 describe('deleteItem', () => {
-  it('deletes only the item owned by the user and returns true', async () => {
+  it('deletes only the item owned by the user and returns its id', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({ id: 'item-1', contentType: 'TEXT', fileUrl: null });
     prismaMock.item.deleteMany.mockResolvedValue({ count: 1 });
 
-    await expect(deleteItem('item-1', 'user-1')).resolves.toBe(true);
+    await expect(deleteItem('item-1', 'user-1')).resolves.toEqual({ id: 'item-1', fileKey: null });
+    expect(prismaMock.item.findFirst).toHaveBeenCalledWith({
+      where: { id: 'item-1', userId: 'user-1' },
+      select: { id: true, contentType: true, fileUrl: true },
+    });
     expect(prismaMock.item.deleteMany).toHaveBeenCalledWith({ where: { id: 'item-1', userId: 'user-1' } });
   });
 
-  it('returns false when the item is missing or belongs to someone else', async () => {
+  it('returns the storage key of a file item', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({ id: 'item-1', contentType: 'FILE', fileUrl: 'users/u/file/1-a.pdf' });
+    prismaMock.item.deleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(deleteItem('item-1', 'user-1')).resolves.toEqual({ id: 'item-1', fileKey: 'users/u/file/1-a.pdf' });
+  });
+
+  it('ignores fileUrl for items that are not FILE content', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({ id: 'item-1', contentType: 'URL', fileUrl: 'leftover' });
+    prismaMock.item.deleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(deleteItem('item-1', 'user-1')).resolves.toEqual({ id: 'item-1', fileKey: null });
+  });
+
+  it('returns null without deleting when the item is missing or belongs to someone else', async () => {
+    prismaMock.item.findFirst.mockResolvedValue(null);
+
+    await expect(deleteItem('item-1', 'other-user')).resolves.toBeNull();
+    expect(prismaMock.item.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('returns null when the item was deleted concurrently', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({ id: 'item-1', contentType: 'FILE', fileUrl: 'k' });
     prismaMock.item.deleteMany.mockResolvedValue({ count: 0 });
 
-    await expect(deleteItem('item-1', 'other-user')).resolves.toBe(false);
+    await expect(deleteItem('item-1', 'user-1')).resolves.toBeNull();
   });
 
   it('propagates database errors', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({ id: 'item-1', contentType: 'TEXT', fileUrl: null });
     prismaMock.item.deleteMany.mockRejectedValue(new Error('db down'));
 
     await expect(deleteItem('item-1', 'user-1')).rejects.toThrow('db down');
+  });
+});
+
+describe('getItemFile', () => {
+  it('returns the key, name, size and type name scoped to the owner', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({
+      fileUrl: 'users/u/file/1-a.pdf',
+      fileName: 'a.pdf',
+      fileSize: 42,
+      itemType: { name: 'file' },
+    });
+
+    await expect(getItemFile('item-1', 'user-1')).resolves.toEqual({
+      key: 'users/u/file/1-a.pdf',
+      fileName: 'a.pdf',
+      fileSize: 42,
+      typeName: 'file',
+    });
+    expect(prismaMock.item.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'item-1', userId: 'user-1', contentType: 'FILE' } }),
+    );
+  });
+
+  it('falls back to "file" when the item has no file name', async () => {
+    prismaMock.item.findFirst.mockResolvedValue({ fileUrl: 'k', fileName: null, fileSize: null, itemType: { name: 'image' } });
+
+    await expect(getItemFile('item-1', 'user-1')).resolves.toMatchObject({ fileName: 'file', fileSize: null });
+  });
+
+  it('returns null when there is no item or no file url', async () => {
+    prismaMock.item.findFirst.mockResolvedValueOnce(null);
+    await expect(getItemFile('x', 'user-1')).resolves.toBeNull();
+
+    prismaMock.item.findFirst.mockResolvedValueOnce({ fileUrl: null, fileName: 'a', fileSize: 1, itemType: { name: 'file' } });
+    await expect(getItemFile('x', 'user-1')).resolves.toBeNull();
   });
 });
 
@@ -351,6 +414,8 @@ describe('createItem', () => {
       content: 'const x = 1;',
       language: 'ts',
       fileName: null,
+      fileUrl: null,
+      fileSize: null,
       url: null,
       userId: 'user-1',
       itemTypeId: 'type-1',
@@ -413,6 +478,37 @@ describe('createItem', () => {
 
     const { data } = prismaMock.item.create.mock.calls[0][0];
     expect(data).toMatchObject({ description: null, content: null, language: null, url: null, tags: { create: [] } });
+  });
+
+  it('stores an upload as FILE content with its key, name and size', async () => {
+    prismaMock.itemType.findFirst.mockResolvedValue({ id: 'type-file' });
+    prismaMock.item.create.mockResolvedValue(buildDbItem());
+
+    await createItem(
+      'user-1',
+      { type: 'file', title: 'Doc', content: 'ignored', tags: [] },
+      { key: 'users/user-1/file/1-a.pdf', fileName: 'a.pdf', fileSize: 1234 },
+    );
+
+    const { data } = prismaMock.item.create.mock.calls[0][0];
+    expect(data).toMatchObject({
+      contentType: 'FILE',
+      fileUrl: 'users/user-1/file/1-a.pdf',
+      fileName: 'a.pdf',
+      fileSize: 1234,
+      content: null,
+      url: null,
+    });
+  });
+
+  it('ignores an upload for types that are not file / image', async () => {
+    prismaMock.itemType.findFirst.mockResolvedValue({ id: 'type-1' });
+    prismaMock.item.create.mockResolvedValue(buildDbItem());
+
+    await createItem('user-1', snippetData, { key: 'k', fileName: 'a.pdf', fileSize: 1 });
+
+    const { data } = prismaMock.item.create.mock.calls[0][0];
+    expect(data).toMatchObject({ contentType: 'TEXT', fileUrl: null, fileSize: null, fileName: null });
   });
 
   it('returns null and creates nothing when the system type is missing', async () => {

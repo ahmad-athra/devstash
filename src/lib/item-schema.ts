@@ -123,16 +123,18 @@ export function buildUpdatePayload(typeName: string, draft: ItemDraft, original?
   };
 }
 
-// System types that can be created from the New Item dialog (file / image need uploads)
-export const CREATABLE_ITEM_TYPES = ['snippet', 'prompt', 'command', 'note', 'link'] as const;
+// System types that can be created from the New Item dialog. Files and images are created
+// together with their upload by POST /api/items; the others by the createItem action.
+export const CREATABLE_ITEM_TYPES = ['snippet', 'prompt', 'command', 'note', 'link', 'file', 'image'] as const;
 export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];
 
 export function isCreatableItemType(value: string): value is CreatableItemType {
   return (CREATABLE_ITEM_TYPES as readonly string[]).includes(value);
 }
 
-// Payload accepted by the createItem server action: the edit fields plus the type.
-// A link needs a URL; fields that don't apply to the type are ignored by the query.
+// Payload for a new item: the edit fields plus the type. A link needs a URL; fields
+// that don't apply to the type are ignored by the query. A file / image item's file
+// is sent next to this payload to POST /api/items.
 export const createItemSchema = updateItemSchema
   .extend({
     type: z.enum(CREATABLE_ITEM_TYPES, { message: 'Choose an item type' }),
@@ -159,10 +161,23 @@ export const EMPTY_ITEM_DRAFT: ItemDraft = {
   tags: [],
 };
 
-// Server action payload for a new item: only the fields that apply to the type are sent
+// Payload for a new item: only the fields that apply to the type are sent
 export function buildCreatePayload(type: CreatableItemType, draft: ItemDraft): CreateItemInput {
   return { type, ...buildUpdatePayload(type, draft) };
 }
 
 // Item ids are cuids; anything empty or absurdly long is rejected before hitting the database
 export const itemIdSchema = z.string().trim().min(1, 'Item id is required').max(64, 'Invalid item id');
+
+// Field errors for a new item; `file` is the uploaded file of a file / image item
+export type CreateItemFieldErrors = Partial<Record<keyof CreateItemInput | 'file', string[]>>;
+
+// Group Zod issues by their top-level field
+export function toFieldErrors<K extends string>(issues: z.core.$ZodIssue[]): Partial<Record<K, string[]>> {
+  const fieldErrors: Partial<Record<K, string[]>> = {};
+  for (const issue of issues) {
+    const field = issue.path[0] as K;
+    (fieldErrors[field] ??= []).push(issue.message);
+  }
+  return fieldErrors;
+}

@@ -61,7 +61,7 @@ Developers keep their essentials scattered across too many tools:
 | **Database**     | [Neon](https://neon.tech/) (Serverless PostgreSQL)                                | Cloud-hosted, branching support        |
 | **ORM**          | [Prisma 7](https://www.prisma.io/)                                                | Migration-based workflow only          |
 | **Auth**         | [NextAuth v5 (Auth.js)](https://authjs.dev/)                                      | Email/password + GitHub OAuth          |
-| **File Storage** | [Cloudflare R2](https://developers.cloudflare.com/r2/)                            | S3-compatible, zero egress fees        |
+| **File Storage** | [Filebase](https://filebase.com/)                                                 | S3-compatible (AWS SDK v3), free tier  |
 | **AI**           | [OpenAI](https://platform.openai.com/) — `gpt-5-nano`                             | Auto-tag, summarize, explain, optimize |
 | **CSS**          | [Tailwind CSS v4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) | Design tokens via CSS variables        |
 | **Caching**      | [Redis](https://redis.io/) _(future consideration)_                               | Session cache, distributed locking     |
@@ -88,7 +88,7 @@ graph TB
 
     subgraph Data["Data Layer"]
         DB["Neon PostgreSQL"]
-        R2["Cloudflare R2"]
+        R2["Filebase (S3)"]
         REDIS["Redis (Future)"]
     end
 
@@ -119,7 +119,7 @@ sequenceDiagram
     participant A as NextAuth
     participant P as Prisma
     participant DB as Neon PG
-    participant R2 as Cloudflare R2
+    participant R2 as Filebase (S3)
     participant AI as OpenAI
 
     U->>N: Request (Page / API)
@@ -134,8 +134,8 @@ sequenceDiagram
     end
 
     alt Upload File (Pro)
-        N->>R2: Upload to R2 bucket
-        R2-->>N: fileUrl
+        N->>R2: Upload to Filebase bucket
+        R2-->>N: storage key (stored in fileUrl)
         N->>P: prisma.item.create({ fileUrl })
         P->>DB: INSERT INTO Item
     end
@@ -266,7 +266,7 @@ model Item {
   contentType ContentType @default(TEXT)
   content     String?     @db.Text  // text content (snippet, note, prompt, command)
   url         String?               // for link-type items
-  fileUrl     String?               // R2 URL for file/image types
+  fileUrl     String?               // storage key for file/image types
   fileName    String?               // original uploaded filename
   fileSize    Int?                  // file size in bytes
 
@@ -542,7 +542,7 @@ Full-text search across:
 | 🕐 Recently Used               | Track and surface recently accessed items             | Free |
 | 📥 Import from File            | Upload a code file to create a snippet                | Free |
 | ✍️ Markdown Editor             | Rich editor for text-type items                       | Free |
-| 📎 File Upload                 | Upload files/images to Cloudflare R2                  | Pro  |
+| 📎 File Upload                 | Upload files/images to Filebase (S3)                  | Pro  |
 | 📤 Export Data                 | Export as JSON / ZIP                                  | Pro  |
 | 🌙 Dark Mode                   | Default theme, with light mode toggle                 | Free |
 | 🔀 Multi-collection Assignment | Add/remove items to/from multiple collections at once | Free |
@@ -840,7 +840,7 @@ graph LR
 - ✅ All `/dashboard/*` routes protected via NextAuth middleware.
 - ✅ API routes validate session before processing.
 - ✅ Passwords hashed with bcrypt (never stored in plaintext).
-- ✅ File uploads validated for type and size before R2 upload.
+- ✅ File uploads validated for type and size before upload to Filebase.
 
 ### Pro Feature Gating
 
@@ -905,7 +905,7 @@ devstash/
 │   ├── lib/
 │   │   ├── prisma.ts              # Prisma client singleton
 │   │   ├── auth.ts                # NextAuth config
-│   │   ├── r2.ts                  # R2 upload helpers
+│   │   ├── storage.ts             # Filebase (S3) storage helpers
 │   │   ├── openai.ts              # OpenAI client
 │   │   ├── stripe.ts              # Stripe helpers
 │   │   ├── item-type-config.ts    # System type definitions

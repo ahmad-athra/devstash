@@ -10,8 +10,8 @@ import { isCodeEditorType } from '@/lib/code-editor';
 import { isMarkdownEditorType } from '@/lib/markdown-editor';
 import CodeEditor from '@/components/editor/CodeEditor';
 import MarkdownEditor from '@/components/editor/MarkdownEditor';
-import { DynamicIcon } from '../DynamicIcon';
 import ItemAiActions from './ItemAiActions';
+import ItemFileView from './ItemFileView';
 import { CollectionChips, TagChip } from './ItemChips';
 import { CODE_SURFACE, DESCRIPTION_ACCENT, SECTION_LABEL, typeColorStyle } from './item-styles';
 
@@ -19,8 +19,6 @@ interface ItemDetailViewProps {
   item: Item;
   proMode: boolean;
 }
-
-const formatBytes = (bytes?: number) => (bytes ? `${(bytes / 1024).toFixed(1)} KB` : 'File asset');
 
 // Read-only body of the item drawer
 export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
@@ -125,17 +123,7 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
           </a>
         )}
 
-        {item.contentType === 'FILE' && (
-          <div className="flex items-center gap-3 p-4 rounded-xl border border-zinc-800 bg-zinc-900/30 min-w-0">
-            <div className="p-2.5 rounded-lg bg-zinc-800 text-zinc-400 shrink-0">
-              <DynamicIcon name={item.itemType.name === 'image' ? 'Image' : 'File'} className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-zinc-200 truncate">{item.fileName || 'Untitled file'}</p>
-              <p className="text-xs text-zinc-500">{formatBytes(item.fileSize)}</p>
-            </div>
-          </div>
-        )}
+        {item.contentType === 'FILE' && <ItemFileView item={item} />}
       </section>
 
       {item.tags.length > 0 && (
