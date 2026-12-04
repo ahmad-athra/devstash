@@ -7,7 +7,9 @@ import { Item } from '@/types/dashboard';
 import { highlightCode } from '@/lib/syntaxHighlighter';
 import { getLanguageLabel } from '@/lib/languages';
 import { isCodeEditorType } from '@/lib/code-editor';
+import { isMarkdownEditorType } from '@/lib/markdown-editor';
 import CodeEditor from '@/components/editor/CodeEditor';
+import MarkdownEditor from '@/components/editor/MarkdownEditor';
 import { DynamicIcon } from '../DynamicIcon';
 import ItemAiActions from './ItemAiActions';
 import { CollectionChips, TagChip } from './ItemChips';
@@ -32,7 +34,10 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
   const copyText = item.contentType === 'URL' ? item.url : item.content;
   // Snippets and commands show their content in the code editor, which has its own language label and copy button
   const isCode = item.contentType === 'TEXT' && isCodeEditorType(item.itemType.name);
-  const showLanguage = !isCode && item.contentType === 'TEXT' && item.language && item.language !== 'plaintext';
+  // Notes and prompts render as Markdown in the Markdown editor, which has its own copy button
+  const isMarkdown = item.contentType === 'TEXT' && isMarkdownEditorType(item.itemType.name);
+  const hasEditor = (isCode || isMarkdown) && Boolean(item.content);
+  const showLanguage = !isCode && !isMarkdown && item.contentType === 'TEXT' && item.language && item.language !== 'plaintext';
 
   const handleCopy = async () => {
     if (!copyText) return;
@@ -68,7 +73,7 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
               </span>
             )}
           </div>
-          {copyText && !isCode && (
+          {copyText && !hasEditor && (
             <button
               type="button"
               onClick={handleCopy}
@@ -92,7 +97,11 @@ export default function ItemDetailView({ item, proMode }: ItemDetailViewProps) {
           />
         )}
 
-        {item.contentType === 'TEXT' && !(isCode && item.content) && (
+        {isMarkdown && item.content && (
+          <MarkdownEditor value={item.content} title={item.title} ariaLabel="Content" readOnly />
+        )}
+
+        {item.contentType === 'TEXT' && !hasEditor && (
           item.content ? (
             <div className={`${CODE_SURFACE} p-4 font-mono text-xs overflow-x-auto text-zinc-200 leading-relaxed`}>
               <pre className="whitespace-pre">

@@ -7,10 +7,11 @@ import { getEditableFields, type ItemDraft } from '@/lib/item-schema';
 import { getLanguageLabel, getLanguageOptions } from '@/lib/languages';
 import { isCodeEditorType } from '@/lib/code-editor';
 import CodeEditor from '@/components/editor/CodeEditor';
+import MarkdownEditor from '@/components/editor/MarkdownEditor';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CollectionChips } from './ItemChips';
 import TagsInput from './TagsInput';
-import { CODE_SURFACE, DESCRIPTION_ACCENT, SECTION_LABEL, typeColorStyle } from './item-styles';
+import { DESCRIPTION_ACCENT, SECTION_LABEL, typeColorStyle } from './item-styles';
 
 interface ItemEditFormProps {
   formId: string;
@@ -133,14 +134,15 @@ export default function ItemEditForm({
       {fields.content && !isCodeEditorType(typeName) && (
         <div className="space-y-1.5">
           <label htmlFor={`${formId}-content`} className={SECTION_LABEL}>Content</label>
-          <textarea
-            {...fieldProps('content')}
+          <MarkdownEditor
+            id={`${formId}-content`}
             value={draft.content}
-            onChange={update('content')}
-            placeholder={typeName === 'prompt' ? 'Write your prompt...' : 'Write your note...'}
-            rows={10}
-            spellCheck={false}
-            className={`w-full ${CODE_SURFACE} border-l-[3px] border-l-(--type-color) px-3.5 py-3 text-xs font-mono leading-relaxed text-zinc-200 placeholder-zinc-600 transition-colors ${FOCUS}`}
+            onChange={(content) => onChange({ ...draft, content })}
+            ariaLabel="Content"
+            invalid={Boolean(errors.content)}
+            describedBy={errors.content ? `${formId}-content-error` : undefined}
+            placeholder={typeName === 'prompt' ? 'Write your prompt in Markdown...' : 'Write your note in Markdown...'}
+            title={draft.title}
           />
           <FieldError id={`${formId}-content-error`} messages={errors.content} />
         </div>
