@@ -8,6 +8,7 @@ import {
   createItemSchema,
   buildCreatePayload,
   isCreatableItemType,
+  CREATABLE_ITEM_TYPES,
   EMPTY_ITEM_DRAFT,
   type ItemDraft,
   MAX_FILE_NAME_LENGTH,
@@ -317,15 +318,14 @@ describe('itemIdSchema', () => {
 });
 
 describe('isCreatableItemType', () => {
-  it('accepts the five text / link system types', () => {
-    for (const type of ['snippet', 'prompt', 'command', 'note', 'link']) {
+  it('accepts all seven system types', () => {
+    expect(CREATABLE_ITEM_TYPES).toHaveLength(7);
+    for (const type of ['snippet', 'prompt', 'command', 'note', 'link', 'file', 'image']) {
       expect(isCreatableItemType(type)).toBe(true);
     }
   });
 
-  it('rejects upload types, unknown names and other casing', () => {
-    expect(isCreatableItemType('file')).toBe(false);
-    expect(isCreatableItemType('image')).toBe(false);
+  it('rejects unknown names and other casing', () => {
     expect(isCreatableItemType('widget')).toBe(false);
     expect(isCreatableItemType('Snippet')).toBe(false);
     expect(isCreatableItemType('')).toBe(false);
@@ -359,9 +359,9 @@ describe('createItemSchema', () => {
     expect(result.error?.issues[0]).toMatchObject({ path: ['type'], message: 'Choose an item type' });
   });
 
-  it('rejects file and image types', () => {
-    expect(createItemSchema.safeParse({ type: 'file', title: 'x', tags: [] }).success).toBe(false);
-    expect(createItemSchema.safeParse({ type: 'image', title: 'x', tags: [] }).success).toBe(false);
+  it('accepts file and image types (the upload is checked by createFileItem)', () => {
+    expect(createItemSchema.safeParse({ type: 'file', title: 'x', tags: [] }).success).toBe(true);
+    expect(createItemSchema.safeParse({ type: 'image', title: 'x', tags: [] }).success).toBe(true);
   });
 
   it('requires a title', () => {

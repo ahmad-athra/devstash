@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { auth, updateItemQuery, deleteItemQuery, createItemQuery } = vi.hoisted(() => ({
+const { auth, updateItemQuery, deleteItemQuery, createItemQuery, deleteFiles } = vi.hoisted(() => ({
+  deleteFiles: vi.fn(),
   createItemQuery: vi.fn(),
   deleteItemQuery: vi.fn(),
   auth: vi.fn(),
@@ -8,6 +9,7 @@ const { auth, updateItemQuery, deleteItemQuery, createItemQuery } = vi.hoisted((
 }));
 
 vi.mock("@/auth", () => ({ auth }));
+vi.mock("@/lib/storage", () => ({ deleteFiles }));
 vi.mock("@/lib/db/items", () => ({
   updateItem: updateItemQuery,
   deleteItem: deleteItemQuery,
@@ -145,17 +147,39 @@ describe("deleteItem action", () => {
 
   it("deletes the item scoped to the session user", async () => {
     auth.mockResolvedValue({ user: { id: "user-1" } });
-    deleteItemQuery.mockResolvedValue(true);
+    deleteItemQuery.mockResolvedValue({ id: "item-1", fileKey: null });
 
     const result = await deleteItem(" item-1 ");
 
     expect(deleteItemQuery).toHaveBeenCalledWith("item-1", "user-1");
     expect(result).toEqual({ success: true, data: { id: "item-1" } });
+    expect(deleteFiles).not.toHaveBeenCalled();
+  });
+
+  it("removes the stored file and its thumbnail", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+    deleteItemQuery.mockResolvedValue({ id: "item-1", fileKey: "users/user-1/file/1-a.pdf" });
+
+    const result = await deleteItem("item-1");
+
+    expect(deleteFiles).toHaveBeenCalledWith(["users/user-1/file/1-a.pdf", "users/user-1/file/1-a.pdf.thumb.webp"]);
+    expect(result).toEqual({ success: true, data: { id: "item-1" } });
+  });
+
+  it("still succeeds and logs when removing the stored file fails", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+    deleteItemQuery.mockResolvedValue({ id: "item-1", fileKey: "k" });
+    deleteFiles.mockRejectedValue(new Error("storage down"));
+
+    const result = await deleteItem("item-1");
+
+    expect(result).toEqual({ success: true, data: { id: "item-1" } });
+    expect(console.error).toHaveBeenCalled();
   });
 
   it("returns not found for a missing or foreign item", async () => {
     auth.mockResolvedValue({ user: { id: "user-1" } });
-    deleteItemQuery.mockResolvedValue(false);
+    deleteItemQuery.mockResolvedValue(null);
 
     const result = await deleteItem("item-1");
 
@@ -241,13 +265,16 @@ describe("createItem action", () => {
     expect(createItemQuery).not.toHaveBeenCalled();
   });
 
-  it("rejects types that can't be created (file / image)", async () => {
+  it.each(["file", "image"] as const)("rejects %s items and points to the upload", async (type) => {
     auth.mockResolvedValue({ user: { id: "user-1" } });
 
-    const result = await createItem({ type: "file" as never, title: "F", tags: [] });
+    const result = await createItem({ type, title: "F", tags: [] });
 
-    expect(result.success).toBe(false);
-    if (!result.success) expect(result.fieldErrors?.type).toEqual(["Choose an item type"]);
+    expect(result).toEqual({
+      success: false,
+      error: "Upload the file to create this item",
+      fieldErrors: { type: ["Upload the file to create this item"] },
+    });
     expect(createItemQuery).not.toHaveBeenCalled();
   });
 

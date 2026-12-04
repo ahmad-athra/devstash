@@ -13,7 +13,8 @@ export type RateLimitType =
   | "register"
   | "forgotPassword"
   | "resetPassword"
-  | "resendVerification";
+  | "resendVerification"
+  | "upload";
 
 const RATE_LIMIT_CONFIGS: Record<
   RateLimitType,
@@ -43,6 +44,11 @@ const RATE_LIMIT_CONFIGS: Record<
     requests: 3,
     window: "15 m",
     prefix: "ratelimit:auth:resend-verification",
+  },
+  upload: {
+    requests: 30,
+    window: "10 m",
+    prefix: "ratelimit:upload",
   },
 };
 

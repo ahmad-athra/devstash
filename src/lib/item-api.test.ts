@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchItemDetail } from './item-api';
+import { fetchItemDetail, getItemFileUrl } from './item-api';
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -40,5 +40,21 @@ describe('fetchItemDetail', () => {
   it('propagates network errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(fetchItemDetail('x')).rejects.toThrow('Failed to fetch');
+  });
+});
+
+describe('getItemFileUrl', () => {
+  it('encodes the id', () => {
+    expect(getItemFileUrl('a b/c')).toBe('/api/items/a%20b%2Fc/file');
+  });
+
+  it('adds ?download=1 only when asked', () => {
+    expect(getItemFileUrl('x', { download: true })).toBe('/api/items/x/file?download=1');
+    expect(getItemFileUrl('x', { download: false })).toBe('/api/items/x/file');
+  });
+
+  it('adds ?variant=thumb for thumbnails and lets download win', () => {
+    expect(getItemFileUrl('x', { thumbnail: true })).toBe('/api/items/x/file?variant=thumb');
+    expect(getItemFileUrl('x', { thumbnail: true, download: true })).toBe('/api/items/x/file?download=1');
   });
 });
