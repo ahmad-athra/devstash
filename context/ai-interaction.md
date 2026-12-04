@@ -15,7 +15,7 @@ This is the common workflow that we will use for every single feature/fix:
 1. **Document** - Document the feature in @context/current-feature.md.
 2. **Branch** - Create new branch for feature, fix, etc
 3. **Implement** - Implement the feature/fix that I create in @context/current-feature.md
-4. **Test** - Write or update unit tests for any new or changed server actions and utilities (the feature `test` action, run by the `unit-tester` agent; see Testing in @context/coding-standards.md). Run `pnpm test`, then `pnpm build`, and fix any failures. Verify UI changes in the browser: with the dev server running, `pnpm ui:check` screenshots the affected pages (and the item drawer) at mobile, tablet and desktop sizes and flags layout problems; fix every `error` it reports
+4. **Test** - Write or update unit tests for any new or changed server actions and utilities (the feature `test` action, run by the `unit-tester` agent; see Testing in @context/coding-standards.md). Run `pnpm test`, then `pnpm build`, and fix any failures. When the feature adds or changes a user flow, add or update its Playwright spec (the `e2e-tester` agent; see E2E Tests in @context/coding-standards.md) and run `pnpm test:e2e`. Verify UI changes in the browser: with the dev server running, `pnpm ui:check` screenshots the affected pages (and the item drawer) at mobile, tablet and desktop sizes and flags layout problems; fix every `error` it reports
 5. **Iterate** - Iterate and change things if needed
 6. **Commit** - Only after tests and build pass and everything works
 7. **Merge** - Merge to main

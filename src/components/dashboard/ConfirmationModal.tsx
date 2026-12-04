@@ -7,13 +7,14 @@ import { AlertTriangle, CheckCircle, X, Pin, Star } from 'lucide-react';
 export default function ConfirmationModal() {
   const { confirmDialog, closeConfirm } = useDashboardContext();
   const [verifyText, setVerifyText] = useState('');
+  const isOpen = Boolean(confirmDialog?.isOpen);
+  const [wasOpen, setWasOpen] = useState(isOpen);
 
-  // Reset input when modal opens
-  useEffect(() => {
-    if (confirmDialog?.isOpen) {
-      setVerifyText('');
-    }
-  }, [confirmDialog?.isOpen]);
+  // Reset the input when the modal opens (during render, so no extra effect pass)
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) setVerifyText('');
+  }
 
   // Close on Escape key press
   useEffect(() => {
@@ -100,7 +101,7 @@ export default function ConfirmationModal() {
               {confirmDialog.verificationText && (
                 <div className="pt-3">
                   <p className="text-xs text-zinc-500 mb-1.5">
-                    To confirm, type <strong className="text-zinc-300 font-mono select-all">"{confirmDialog.verificationText}"</strong> below:
+                    To confirm, type <strong className="text-zinc-300 font-mono select-all">&quot;{confirmDialog.verificationText}&quot;</strong> below:
                   </p>
                   <input
                     type="text"

@@ -48,8 +48,9 @@ export default function ProfileClient({ hasPasswordLogin, userEmail }: ProfileCl
       setPasswordMsg({ type: 'success', text: 'Password successfully updated.' });
       setCurrentPassword('');
       setNewPassword('');
-    } catch (error: any) {
-      setPasswordMsg({ type: 'error', text: error.message });
+    } catch (error) {
+      const text = error instanceof Error ? error.message : 'Failed to change password';
+      setPasswordMsg({ type: 'error', text });
     } finally {
       setIsChangingPassword(false);
     }

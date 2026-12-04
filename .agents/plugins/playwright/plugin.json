@@ -1,0 +1,4 @@
+{
+  "name": "playwright",
+  "description": "Project-level Playwright MCP server (Chrome) for browsing and checking the DevStash UI."
+}
