@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { 
   Folder, 
@@ -412,9 +412,7 @@ export default function Sidebar({
             <button
               onClick={async () => {
                 try {
-                  console.log("[SignOut] Initiating sign out...");
                   await signOut({ redirect: false });
-                  console.log("[SignOut] signout completed successfully. Redirecting...");
                   window.location.href = '/sign-in';
                 } catch (error) {
                   console.error("[SignOut] signout encountered an error:", error);

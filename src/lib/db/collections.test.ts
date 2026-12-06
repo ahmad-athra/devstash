@@ -110,6 +110,7 @@ describe('getCollections', () => {
     const [col] = await getCollections('user-1');
 
     expect(col.defaultTypeId).toBe('type-prompt');
+    expect(col.defaultTypeColor).toBe('#8b5cf6');
     expect(col.itemCount).toBe(0);
     expect(col.items).toEqual([]);
   });
@@ -124,6 +125,8 @@ describe('getCollections', () => {
 
     expect(cols[0].defaultTypeId).toBeUndefined();
     expect(cols[1].defaultTypeId).toBeUndefined();
+    expect(cols[0].defaultTypeColor).toBeUndefined();
+    expect(cols[1].defaultTypeColor).toBeUndefined();
   });
 
   it('uses the given userId without looking up users', async () => {

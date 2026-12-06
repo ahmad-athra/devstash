@@ -3,17 +3,21 @@ import { twMerge } from "tailwind-merge"
 import { Collection, Item, ItemSummary, ItemType, ContentType } from "@/types/dashboard"
 import { createContentPreview } from "@/lib/item-preview"
 import { isStorageKey } from "@/lib/file-upload"
-import { MOCK_ITEM_TYPES } from "@/lib/mockData"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+// Neutral gray for collections with nothing to take a color from
+const NEUTRAL_COLLECTION_COLOR = "#a1a1aa";
+
+// Dominant item type color; for an empty collection its default type's color (from item_types),
+// else neutral gray
 export function getCollectionThemeColor(col: Collection): string {
   if (col.items && col.items.length > 0) {
     const counts: Record<string, { count: number; color: string }> = {};
     col.items.forEach((item) => {
-      const color = item.itemType?.color || "#a1a1aa";
+      const color = item.itemType?.color || NEUTRAL_COLLECTION_COLOR;
       const name = item.itemType?.name || "note";
       if (!counts[name]) {
         counts[name] = { count: 0, color };
@@ -22,7 +26,7 @@ export function getCollectionThemeColor(col: Collection): string {
     });
 
     let maxCount = -1;
-    let themeColor = "#a1a1aa";
+    let themeColor = NEUTRAL_COLLECTION_COLOR;
     Object.values(counts).forEach((info) => {
       if (info.count > maxCount) {
         maxCount = info.count;
@@ -32,9 +36,7 @@ export function getCollectionThemeColor(col: Collection): string {
     return themeColor;
   }
 
-  const itemTypeKey = col.defaultTypeId?.replace("type-", "") || "note";
-  const typeConfig = MOCK_ITEM_TYPES[itemTypeKey] || MOCK_ITEM_TYPES.note;
-  return typeConfig.color;
+  return col.defaultTypeColor || NEUTRAL_COLLECTION_COLOR;
 }
 
 // Helper to map DB content type

@@ -55,6 +55,8 @@ export interface Collection {
   description?: string;
   isFavorite: boolean;
   defaultTypeId?: string;
+  /** Color of the default type, from item_types; colors an empty collection */
+  defaultTypeColor?: string;
   itemCount: number;
   items: CollectionItemRef[];
   createdAt: string;

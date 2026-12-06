@@ -17,7 +17,6 @@ import {
   Calendar,
   ArrowRight
 } from 'lucide-react';
-import { MOCK_USER } from '@/lib/mockData';
 import Link from 'next/link';
 import { sortItemsByRecent } from '@/lib/item-sort';
 import {
@@ -29,7 +28,12 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 
-export default function DashboardClient() {
+interface DashboardClientProps {
+  /** The signed-in user's first name, for the greeting */
+  firstName?: string;
+}
+
+export default function DashboardClient({ firstName }: DashboardClientProps) {
   const {
     activeFilter,
     setActiveFilter,
@@ -86,7 +90,7 @@ export default function DashboardClient() {
             <div className="space-y-1 relative">
               <div className="flex items-center gap-2 text-blue-400 font-semibold text-xs">
                 <TrendingUp className="h-4 w-4" />
-                <span>Welcome Back, {MOCK_USER.name.split(' ')[0]}!</span>
+                <span>{firstName ? `Welcome back, ${firstName}!` : 'Welcome back!'}</span>
               </div>
               <h1 className="text-xl font-bold text-white tracking-tight">Your DevStash hub is active.</h1>
               <p className="text-xs text-zinc-400 max-w-xl">

@@ -64,6 +64,7 @@ export async function getCollections(userId?: string): Promise<Collection[]> {
       description: col.description || undefined,
       isFavorite: col.isFavorite,
       defaultTypeId,
+      defaultTypeColor: defaultType?.color,
       itemCount: items.length,
       items,
       createdAt: col.createdAt.toISOString(),

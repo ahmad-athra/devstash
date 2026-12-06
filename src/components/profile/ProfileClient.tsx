@@ -4,16 +4,13 @@ import React, { useState } from 'react';
 import { useDashboardContext } from '@/context/DashboardContext';
 import { Lock, Trash2, Loader2, ShieldAlert } from 'lucide-react';
 import { signOut } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
 
 interface ProfileClientProps {
   hasPasswordLogin: boolean;
-  userEmail: string;
 }
 
-export default function ProfileClient({ hasPasswordLogin, userEmail }: ProfileClientProps) {
+export default function ProfileClient({ hasPasswordLogin }: ProfileClientProps) {
   const { showConfirm } = useDashboardContext();
-  const router = useRouter();
   
   // Password Change State
   const [currentPassword, setCurrentPassword] = useState('');

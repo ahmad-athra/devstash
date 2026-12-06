@@ -468,7 +468,7 @@ flowchart TD
 
 ### Protected Routes
 
-- All `/dashboard/*` routes require authentication (middleware).
+- All workspace routes (`/dashboard`, `/items/*`, `/collections`, `/profile`) require authentication via the Next.js 16 proxy (`src/proxy.ts`, edge-safe config in `src/auth.config.ts`).
 - API routes validate session via `auth()` helper.
 - Unauthenticated users see landing page + sign-in/sign-up.
 
@@ -493,6 +493,13 @@ Items are the core unit of DevStash. Each item has a **type** that determines it
 | `image`   | `FILE`       | `Image`      | `#ec4899` 🩷 Pink    | Pro  |
 
 **Custom Types** (Pro, future feature): Users can create their own types with custom names, icons, and colors.
+
+> **Source of truth: the `item_types` table.** The seed stores the system types above with `isSystem: true`; users will add their own types later (`userId` set). The app renders every type (name, icon, color, collection colors) from what is stored in `item_types`, never from a hardcoded list in app code. The only hardcoded copy is the seed (`prisma/seed.ts`).
+>
+> **To check when custom types are built:**
+> - `getItemTypes()` (`src/lib/db/itemType.ts`) loads only `isSystem: true` types and sorts them with a hardcoded name order; it must also load the signed-in user's own types and give them an order.
+> - Code that branches on system type names (`mapContentType`, `CREATABLE_ITEM_TYPES`, languages per type, file / image upload rules, `/items/[type]` routes) needs a rule for custom types (e.g. a stored content type).
+> - `mockData.ts` still holds mock types for tests and the demo seed only; keep it out of app code.
 
 **URL Pattern:** `/items/:typeName` → e.g., `/items/snippets`, `/items/prompts`
 
@@ -582,8 +589,10 @@ Full-text search across:
 
 ### Lucide Icon Mapping
 
+> Item types are stored in the database (`item_types`) with the Lucide icon **name** and color, and icons are rendered by name through `DynamicIcon`. The system types are seeded by `prisma/seed.ts`; the app reads them from the database. The snippet below shows the intended mapping.
+
 ```typescript
-// lib/item-type-config.ts
+// Reference mapping (not a file in the codebase)
 
 import {
   Code,
@@ -689,30 +698,18 @@ graph LR
     Free --> |"Upgrade"| Pro
 ```
 
-### Tier Limits (Constants)
+### Tier Limits
+
+Limits live in the database (`SystemTierLimit` model, `system_tier_limits` table) so they can be changed later from an admin panel. `getTierLimits()` (`src/lib/db/tierLimits.ts`) reads them and falls back to `DEFAULT_TIER_LIMITS` (`src/lib/tier-limits.ts`) when a row is missing. `-1` means unlimited.
 
 ```typescript
-// lib/tier-limits.ts
+// src/lib/tier-limits.ts (fallback, matches the seed data)
+export const DEFAULT_TIER_LIMITS: Record<Tier, TierLimits> = {
+  FREE: { maxItems: 50, maxCollections: 3, fileUpload: false, aiFeatures: false, customTypes: false, exportData: false },
+  PRO: { maxItems: -1, maxCollections: -1, fileUpload: true, aiFeatures: true, customTypes: true, exportData: true },
+};
 
-export const TIER_LIMITS = {
-  FREE: {
-    maxItems: 50,
-    maxCollections: 3,
-    fileUpload: false,
-    aiFeatures: false,
-    customTypes: false,
-    exportData: false,
-  },
-  PRO: {
-    maxItems: Infinity,
-    maxCollections: Infinity,
-    fileUpload: true,
-    aiFeatures: true,
-    customTypes: true,
-    exportData: true,
-  },
-} as const;
-
+// src/lib/pricing.ts
 export const PRO_PRICING = {
   monthly: 8_00, // $8.00 in cents (Stripe format)
   yearly: 72_00, // $72.00 in cents
@@ -837,7 +834,7 @@ graph LR
 
 ### Auth & Security
 
-- ✅ All `/dashboard/*` routes protected via NextAuth middleware.
+- ✅ All workspace routes protected via NextAuth in the Next.js 16 proxy (`src/proxy.ts`).
 - ✅ API routes validate session before processing.
 - ✅ Passwords hashed with bcrypt (never stored in plaintext).
 - ✅ File uploads validated for type and size before upload to Filebase.
@@ -856,74 +853,52 @@ graph LR
 
 ---
 
-## 📁 Proposed Directory Structure
+## 📁 Directory Structure
 
 ```
 devstash/
 ├── prisma/
 │   ├── schema.prisma
 │   ├── migrations/
-│   └── seed.ts                    # Seed system item types
+│   ├── seed.ts                    # System types, tier limits, demo user + data
+│   └── seed-files.ts              # Generated demo images / text files (Filebase)
+├── e2e/                           # Playwright specs (auth.setup.ts, *.spec.ts, support/)
+├── scripts/ui-check.mjs           # pnpm ui:check (screenshots + layout checks)
 ├── src/
 │   ├── app/
-│   │   ├── (auth)/
-│   │   │   ├── login/
-│   │   │   └── register/
-│   │   ├── (dashboard)/
-│   │   │   ├── layout.tsx         # Sidebar + main layout
-│   │   │   ├── page.tsx           # Dashboard home (collections grid)
-│   │   │   ├── items/
-│   │   │   │   └── [type]/        # /items/snippets, /items/prompts, etc.
-│   │   │   └── collections/
-│   │   │       └── [id]/          # Individual collection view
+│   │   ├── (auth)/                # sign-in, register, verify, forgot / reset password
+│   │   ├── (workspace)/           # dashboard, items/[type], collections, profile (+ layout)
 │   │   ├── api/
-│   │   │   ├── items/
-│   │   │   ├── collections/
-│   │   │   ├── tags/
-│   │   │   ├── ai/
-│   │   │   │   ├── auto-tag/
-│   │   │   │   ├── summarize/
-│   │   │   │   ├── explain/
-│   │   │   │   └── optimize/
-│   │   │   ├── upload/
-│   │   │   └── webhooks/
-│   │   │       └── stripe/
+│   │   │   ├── auth/              # [...nextauth], register, verify, password reset
+│   │   │   ├── items/             # POST (file upload), [id] (detail), [id]/file (download proxy)
+│   │   │   └── user/              # password, delete
 │   │   ├── layout.tsx
-│   │   └── page.tsx               # Landing page
+│   │   └── page.tsx               # Landing page (signed-in users go to /dashboard)
+│   ├── actions/                   # Server actions (auth, items) + tests
 │   ├── components/
 │   │   ├── ui/                    # shadcn/ui components
-│   │   ├── layout/
-│   │   │   ├── sidebar.tsx
-│   │   │   └── header.tsx
-│   │   ├── items/
-│   │   │   ├── item-card.tsx
-│   │   │   ├── item-drawer.tsx
-│   │   │   └── item-form.tsx
-│   │   └── collections/
-│   │       ├── collection-card.tsx
-│   │       └── collection-form.tsx
-│   ├── lib/
-│   │   ├── prisma.ts              # Prisma client singleton
-│   │   ├── auth.ts                # NextAuth config
-│   │   ├── storage.ts             # Filebase (S3) storage helpers
-│   │   ├── openai.ts              # OpenAI client
-│   │   ├── stripe.ts              # Stripe helpers
-│   │   ├── item-type-config.ts    # System type definitions
-│   │   └── tier-limits.ts         # Free vs Pro limits
-│   ├── hooks/
-│   │   ├── use-items.ts
-│   │   └── use-collections.ts
-│   └── types/
-│       └── index.ts               # Shared TypeScript interfaces
-├── public/
-├── context/
-│   └── project-overview.md        # This file
-├── .env.local                     # Environment variables (git-ignored)
+│   │   ├── auth/  landing/  profile/
+│   │   ├── dashboard/             # Sidebar, ItemCard, ImageCard, FileRow, ItemGrid, item-drawer/, file-preview/
+│   │   └── editor/                # CodeEditor (Monaco), MarkdownEditor, fullscreen views
+│   ├── context/                   # DashboardContext (client state)
+│   ├── hooks/                     # use-now, use-file-download, use-media-query, ...
+│   ├── lib/                       # utilities + tests (prisma, storage, tier-limits, date, ...)
+│   │   └── db/                    # Prisma queries (items, collections, itemType, tierLimits)
+│   ├── types/                     # dashboard.ts, next-auth.d.ts
+│   ├── auth.ts                    # NextAuth config (Prisma adapter, credentials)
+│   ├── auth.config.ts             # Edge-safe NextAuth config
+│   └── proxy.ts                   # Route protection (Next.js 16 proxy)
+├── context/                       # Project docs for AI agents (this file, standards, features, fixes)
+├── docs/                          # UI/UX reports, audit results
+├── .env                           # Environment variables (git-ignored)
 ├── package.json
 ├── tsconfig.json
-├── tailwind.config.ts
-└── next.config.ts
+├── vitest.config.mts
+├── playwright.config.ts
+└── next.config.ts                 # No tailwind.config: Tailwind v4 is configured in src/app/globals.css
 ```
+
+> Not built yet: AI routes (`/api/ai/*`), Stripe webhooks, collection detail pages.
 
 ---
 
@@ -976,4 +951,4 @@ main()
 
 ---
 
-_Last updated: 2026-06-20_
+_Last updated: 2026-12-06_

@@ -17,6 +17,8 @@ const pool = new Pool({ connectionString });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
+// The built-in types. The item_types table is the source of truth: the app renders types
+// (name, icon, color) from what is stored there, never from a hardcoded list.
 const SYSTEM_TYPES = [
   { name: "snippet", icon: "Code", color: "#3b82f6", isSystem: true },
   { name: "prompt", icon: "Sparkles", color: "#8b5cf6", isSystem: true },

@@ -2,7 +2,7 @@ import React from 'react';
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
-import { User, Mail, Calendar, LayoutDashboard, Layers, FileText } from 'lucide-react';
+import { Mail, Calendar, LayoutDashboard, Layers, FileText } from 'lucide-react';
 import PremiumBanner from '@/components/profile/PremiumBanner';
 import ProfileClient from '@/components/profile/ProfileClient';
 import SignOutButton from '@/components/profile/SignOutButton';
@@ -215,7 +215,7 @@ export default async function ProfilePage() {
       </section>
 
       {/* Account Settings Client Component */}
-      <ProfileClient hasPasswordLogin={hasPasswordLogin} userEmail={user.email} />
+      <ProfileClient hasPasswordLogin={hasPasswordLogin} />
     </div>
   );
 }

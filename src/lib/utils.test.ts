@@ -298,19 +298,13 @@ describe("getCollectionThemeColor", () => {
     expect(getCollectionThemeColor(col)).toBe(MOCK_ITEM_TYPES.prompt.color);
   });
 
-  it("falls back to the default type for empty collections", () => {
-    const col = makeCollection({ defaultTypeId: "type-command" });
-    expect(getCollectionThemeColor(col)).toBe(MOCK_ITEM_TYPES.command.color);
+  it("uses the stored default type color for empty collections", () => {
+    const col = makeCollection({ defaultTypeId: "type-command", defaultTypeColor: "#123456" });
+    expect(getCollectionThemeColor(col)).toBe("#123456");
   });
 
-  it("falls back to the note color when no default type is set", () => {
-    expect(getCollectionThemeColor(makeCollection())).toBe(
-      MOCK_ITEM_TYPES.note.color,
-    );
-  });
-
-  it("falls back to the note color for an unknown default type", () => {
-    const col = makeCollection({ defaultTypeId: "type-unknown" });
-    expect(getCollectionThemeColor(col)).toBe(MOCK_ITEM_TYPES.note.color);
+  it("falls back to neutral gray when an empty collection has no default type color", () => {
+    expect(getCollectionThemeColor(makeCollection())).toBe("#a1a1aa");
+    expect(getCollectionThemeColor(makeCollection({ defaultTypeId: "type-unknown" }))).toBe("#a1a1aa");
   });
 });
