@@ -19,7 +19,7 @@ This is the common workflow that we will use for every single feature/fix:
 5. **Iterate** - Iterate and change things if needed
 6. **Commit** - Only after tests and build pass and everything works
 7. **Merge** - Merge to main
-8. **Delete Branch** - Delete branch after merge
+8. **Delete Branch** - Push `master`, then delete the branch locally and on `origin`
 9. **Review** - Review AI-generated code periodically and on demand.
 10. Mark as completed in @context/current-feature.md and add to history
 
@@ -27,7 +27,7 @@ Do NOT commit without permission, and not until `pnpm test` and `pnpm build` bot
 
 ## Branching
 
-We will create a new branch for every feature/fix. Name branch **feature/[feature]** or **fix/[fix]**, etc. Fix specs live in `context/fixes/` and use the same feature workflow. Ask to delete the branch once merged.
+We will create a new branch for every feature/fix. Name branch **feature/[feature]** or **fix/[fix]**, etc. Fix specs live in `context/fixes/` and use the same feature workflow. The `complete` action pushes `master` and deletes the branch (local and `origin`) once merged.
 
 ## Commits
 

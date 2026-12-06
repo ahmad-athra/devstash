@@ -12,3 +12,5 @@
 6. Push the branch to `origin`.
 7. Merge into `master`.
 8. Switch back to the `master` branch.
+9. Push `master` to `origin` (`git push origin master`).
+10. Delete the feature / fix branch locally (`git branch -d <branch>`) and on `origin` (`git push origin --delete <branch>`).
