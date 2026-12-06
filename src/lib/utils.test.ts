@@ -142,6 +142,7 @@ describe("mapItemSummary", () => {
       contentType: "TEXT",
       content: "const x = 1;" as string | null,
       url: null as string | null,
+      fileUrl: null as string | null,
       fileName: null as string | null,
       fileSize: null as number | null,
       language: "typescript" as string | null,
@@ -167,6 +168,7 @@ describe("mapItemSummary", () => {
       url: undefined,
       fileName: undefined,
       fileSize: undefined,
+      hasFile: false,
       language: "typescript",
       isFavorite: true,
       isPinned: false,
@@ -195,6 +197,18 @@ describe("mapItemSummary", () => {
     expect(summary).not.toHaveProperty("content");
     expect(summary).not.toHaveProperty("fileUrl");
     expect(summary).not.toHaveProperty("collections");
+  });
+
+  it("sets hasFile for a storage key but not for placeholders or null", () => {
+    const key = mapItemSummary(buildRow({ fileUrl: "users/u1/image/a.png" }));
+    const placeholder = mapItemSummary(buildRow({ fileUrl: "#mock-url-png" }));
+    const traversal = mapItemSummary(buildRow({ fileUrl: "users/../secret" }));
+
+    expect(key.hasFile).toBe(true);
+    expect(key).not.toHaveProperty("fileUrl");
+    expect(placeholder.hasFile).toBe(false);
+    expect(traversal.hasFile).toBe(false);
+    expect(mapItemSummary(buildRow()).hasFile).toBe(false);
   });
 
   it("truncates long TEXT content to 200 chars plus an ellipsis", () => {
@@ -249,6 +263,17 @@ describe("toItemSummary", () => {
     expect(summary).not.toHaveProperty("content");
     expect(summary).not.toHaveProperty("fileUrl");
     expect(summary).not.toHaveProperty("collections");
+  });
+
+  it("sets hasFile only for a storage-key fileUrl and never exposes the key", () => {
+    const withKey = toItemSummary(buildItem({ fileUrl: "users/u1/file/a.pdf" }));
+    const placeholder = toItemSummary(buildItem({ fileUrl: "#mock-url-png" }));
+    const none = toItemSummary(buildItem({ fileUrl: undefined }));
+
+    expect(withKey.hasFile).toBe(true);
+    expect(withKey).not.toHaveProperty("fileUrl");
+    expect(placeholder.hasFile).toBe(false);
+    expect(none.hasFile).toBe(false);
   });
 
   it("truncates long TEXT content", () => {

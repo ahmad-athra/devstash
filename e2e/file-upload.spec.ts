@@ -84,13 +84,26 @@ test.describe("file and image upload", () => {
       await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     });
 
-    await test.step("open the drawer and see the WebP thumbnail", async () => {
+    await test.step("the gallery card shows the loaded thumbnail and opens the drawer", async () => {
       const thumbResponse = page.waitForResponse((r) => /\/api\/items\/[^/]+\/file\?variant=thumb/.test(r.url()));
-      await page.getByRole("heading", { name: title, exact: true }).click();
+      await page.reload();
+
       const response = await thumbResponse;
       expect(response.status()).toBe(200);
       expect(response.headers()["content-type"]).toContain("image/webp");
 
+      // No drawer is open yet, so this is the gallery card's thumbnail
+      const cardImage = page.getByRole("img", { name: title, exact: true });
+      await expect(cardImage).toHaveCount(1);
+      await expect(cardImage).toHaveAttribute("src", /variant=thumb/);
+      await expect.poll(() => cardImage.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+
+      await cardImage.click();
+      const drawer = page.getByRole("dialog", { name: title });
+      await expect(drawer).toBeVisible();
+    });
+
+    await test.step("the drawer shows the WebP thumbnail", async () => {
       const drawer = page.getByRole("dialog", { name: title });
       const image = drawer.getByRole("img", { name: title });
       await expect(image).toBeVisible();

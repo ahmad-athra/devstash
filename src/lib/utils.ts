@@ -2,6 +2,7 @@ import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 import { Collection, Item, ItemSummary, ItemType, ContentType } from "@/types/dashboard"
 import { createContentPreview } from "@/lib/item-preview"
+import { isStorageKey } from "@/lib/file-upload"
 import { MOCK_ITEM_TYPES } from "@/lib/mockData"
 
 export function cn(...inputs: ClassValue[]) {
@@ -138,6 +139,7 @@ export interface DbItemSummary {
   contentType: string;
   content: string | null;
   url: string | null;
+  fileUrl: string | null;
   fileName: string | null;
   fileSize: number | null;
   language: string | null;
@@ -160,6 +162,7 @@ export function mapItemSummary(dbItem: DbItemSummary): ItemSummary {
     url: dbItem.url || undefined,
     fileName: dbItem.fileName || undefined,
     fileSize: dbItem.fileSize || undefined,
+    hasFile: isStorageKey(dbItem.fileUrl),
     language: dbItem.language || undefined,
     isFavorite: dbItem.isFavorite,
     isPinned: dbItem.isPinned,
@@ -181,6 +184,7 @@ export function toItemSummary(item: Item): ItemSummary {
     url: item.url,
     fileName: item.fileName,
     fileSize: item.fileSize,
+    hasFile: isStorageKey(item.fileUrl),
     language: item.language,
     isFavorite: item.isFavorite,
     isPinned: item.isPinned,

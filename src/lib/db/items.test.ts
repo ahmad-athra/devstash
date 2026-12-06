@@ -235,7 +235,7 @@ describe('getItems', () => {
     expect(prismaMock.item.findMany.mock.calls[0][0].where).toEqual({ userId: 'first-id' });
   });
 
-  it('queries with select (no include) and does not select fileUrl or collections', async () => {
+  it('queries with select (no include) and does not select collections', async () => {
     prismaMock.item.findMany.mockResolvedValue([]);
 
     await getItems('user-1');
@@ -244,10 +244,10 @@ describe('getItems', () => {
     expect(args.include).toBeUndefined();
     expect(args.select).toBeDefined();
     expect(args.select).not.toHaveProperty('collections');
-    expect(args.select).not.toHaveProperty('fileUrl');
     expect(args.select).toMatchObject({
       id: true,
       title: true,
+      fileUrl: true,
       content: true,
       itemType: true,
       tags: { select: { tag: { select: { id: true, name: true } } } },
@@ -265,6 +265,16 @@ describe('getItems', () => {
     expect(item).not.toHaveProperty('content');
     expect(item).not.toHaveProperty('fileUrl');
     expect(item).not.toHaveProperty('collections');
+    expect(item.hasFile).toBe(false);
+  });
+
+  it('flags items whose fileUrl is an uploaded storage key, without sending the key', async () => {
+    prismaMock.item.findMany.mockResolvedValue([buildDbItem({ contentType: 'FILE', fileUrl: 'users/u1/image/a-photo.png' })]);
+
+    const [item] = await getItems('user-1');
+
+    expect(item.hasFile).toBe(true);
+    expect(item).not.toHaveProperty('fileUrl');
   });
 
   it('truncates long TEXT content to 200 chars plus an ellipsis', async () => {

@@ -13,6 +13,8 @@ const ITEM_SUMMARY_SELECT = {
   contentType: true,
   content: true,
   url: true,
+  // Only read to tell whether an uploaded file exists (see hasFile); the key isn't sent
+  fileUrl: true,
   fileName: true,
   fileSize: true,
   language: true,

@@ -30,13 +30,14 @@ export function EditorCopyButton({ value, label }: CopyButtonProps) {
 interface FullscreenButtonProps {
   /** true inside the fullscreen view, where the button exits it */
   active?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }
 
-export function EditorFullscreenButton({ active = false, onClick }: FullscreenButtonProps) {
+export function EditorFullscreenButton({ active = false, disabled = false, onClick }: FullscreenButtonProps) {
   const label = active ? 'Exit fullscreen' : 'Fullscreen';
   return (
-    <button type="button" onClick={onClick} aria-label={label} title={label} className={EDITOR_HEADER_BUTTON}>
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} className={EDITOR_HEADER_BUTTON}>
       {active ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
     </button>
   );
