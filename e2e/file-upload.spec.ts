@@ -75,6 +75,7 @@ test.describe("file and image upload", () => {
     const stamp = Date.now();
     const fileName = `e2e-image-${stamp}.png`;
     const title = `E2E image ${stamp}`;
+    const description = `E2E image description ${stamp}`;
     const itemRequests: string[] = [];
     page.on("request", (r) => {
       if (new URL(r.url()).pathname === "/api/items" && r.method() === "POST") itemRequests.push(r.url());
@@ -93,6 +94,7 @@ test.describe("file and image upload", () => {
       await expect(dialog.getByRole("img", { name: `Preview of ${fileName}` })).toBeVisible();
       await expect(dialog.getByRole("textbox", { name: "Title" })).toHaveValue(/e2e-image-\d+/);
       await dialog.getByRole("textbox", { name: "Title" }).fill(title);
+      await dialog.getByRole("textbox", { name: "Description" }).fill(description);
       expect(itemRequests).toEqual([]);
     });
 
@@ -108,6 +110,43 @@ test.describe("file and image upload", () => {
       await expectToast(page, `Created "${title}"`);
       await expect(dialog).toBeHidden();
       await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    });
+
+    await test.step("the card quick actions work without opening the drawer", async () => {
+      await page.reload();
+      const drawer = page.getByRole("dialog", { name: title });
+      const card = page.locator("[data-item-card]").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+      await expect(card).toHaveCount(1);
+
+      // A freshly created card shows relative time, with the exact date in the tooltip
+      await expect(card.locator("time")).toHaveText(/just now|\d+ minutes? ago/);
+      await expect(card.locator("time")).toHaveAttribute("title", /.+/);
+
+      const info = card.getByRole("button", { name: "Show description" });
+      await expect(info).toHaveAttribute("aria-pressed", "false");
+      await info.click();
+      const hide = card.getByRole("button", { name: "Hide description" });
+      await expect(hide).toHaveAttribute("aria-pressed", "true");
+      await expect(card.getByText(description)).toBeVisible();
+      await hide.click();
+      await expect(card.getByRole("button", { name: "Show description" })).toHaveAttribute("aria-pressed", "false");
+      await expect(drawer).toBeHidden();
+
+      const preview = page.getByRole("dialog", { name: fileName });
+      await card.getByRole("button", { name: `Preview ${fileName} fullscreen` }).click();
+      await expect(preview).toBeVisible();
+      await expect(drawer).toBeHidden();
+      await page.keyboard.press("Escape");
+      await expect(preview).toBeHidden();
+      await expect(drawer).toBeHidden();
+
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        card.getByRole("button", { name: `Download ${fileName}` }).click(),
+      ]);
+      expect(download.suggestedFilename()).toBe(fileName);
+      expect((await readDownload(download)).equals(PNG_BYTES)).toBe(true);
+      await expect(drawer).toBeHidden();
     });
 
     await test.step("the gallery card shows the loaded thumbnail and opens the drawer", async () => {

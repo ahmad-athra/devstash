@@ -31,3 +31,37 @@ export function formatShortDate(iso: string): string {
   if (Number.isNaN(date.getTime())) return '';
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
+
+// Cards show relative time for anything from the last week
+export const RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+// "12 minutes ago" for a date within the last 7 days (a date up to a minute ahead, from clock
+// skew, counts as "just now"); null for older, future or invalid dates.
+export function formatRecentTime(iso: string, now: Date = new Date()): string | null {
+  const time = new Date(iso).getTime();
+  if (Number.isNaN(time)) return null;
+
+  const age = now.getTime() - time;
+  if (age < -60_000 || age >= RECENT_WINDOW_MS) return null;
+  return formatRelativeTime(iso, now);
+}
+
+// "Dec 6". Returns '' for an invalid date.
+export function formatMonthDay(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+// "Dec 6, 2026, 3:42 PM", for tooltips. Returns '' for an invalid date.
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}

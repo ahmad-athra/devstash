@@ -9,7 +9,7 @@ import { DynamicIcon } from './DynamicIcon';
 import { Copy, Check, ExternalLink, ImageIcon, Loader2 } from 'lucide-react';
 import { getFileExtension, formatFileSize } from '@/lib/file-upload';
 import { getFileIconName } from '@/lib/file-icons';
-import { CARD_ACTIONS_REVEAL, CardTags, FavoriteButton, PinButton } from './CardParts';
+import { CARD_ACTION, CARD_ACTIONS_REVEAL, CardDate, CardTags, FavoriteButton, PinButton } from './CardParts';
 import FileDownloadButton from './file-preview/FileDownloadButton';
 import FilePreviewButton from './file-preview/FilePreviewButton';
 
@@ -22,10 +22,7 @@ export interface ItemCardProps {
   onTogglePin?: (id: string, e: React.MouseEvent) => void;
 }
 
-const DASHBOARD_TOGGLE = 'p-0.5 rounded transition-colors hover:bg-zinc-800 cursor-pointer';
-const DASHBOARD_TOGGLE_MOBILE = 'p-1 shrink-0 rounded transition-colors hover:bg-zinc-800/80 cursor-pointer';
-const CARD_FOOTER_BUTTON =
-  'p-1.5 rounded-md text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200 transition-colors shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
+const DASHBOARD_TOGGLE = 'p-0.5 rounded text-zinc-500 transition-colors hover:bg-zinc-800 cursor-pointer';
 
 // File tile in a file card: the per-extension icon in the type color, file name, then extension and size
 function FilePreviewTile({ item }: { item: ItemSummary }) {
@@ -111,11 +108,6 @@ export default function ItemCard({
     }
   };
 
-  const formattedDate = new Date(item.createdAt).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
-
   if (variant === 'compact') {
     return (
       <div
@@ -144,7 +136,7 @@ export default function ItemCard({
         </div>
 
         <div className="flex items-center gap-3 shrink-0 text-[10px] text-zinc-500 font-mono">
-          <span>{formattedDate}</span>
+          <CardDate iso={item.createdAt} />
         </div>
       </div>
     );
@@ -198,8 +190,8 @@ export default function ItemCard({
           </div>
 
           <div className="flex items-center justify-between mt-3 pt-2 border-t border-zinc-800/10 text-[9px] text-zinc-500 font-mono">
-            <span>#{item.tags[0]?.name || 'stash'}</span>
-            <span>{formattedDate}</span>
+            <span className="truncate">#{item.tags[0]?.name || 'stash'}</span>
+            <CardDate iso={item.createdAt} />
           </div>
         </div>
 
@@ -231,9 +223,9 @@ export default function ItemCard({
 
           <div className="flex items-center gap-3 shrink-0 text-[10px] text-zinc-500 font-mono">
             {isPinnedMode ? (
-              <PinButton active={item.isPinned} onClick={handleToggle} className={DASHBOARD_TOGGLE_MOBILE} />
+              <PinButton active={item.isPinned} onClick={handleToggle} />
             ) : (
-              <FavoriteButton active={item.isFavorite} onClick={handleToggle} className={DASHBOARD_TOGGLE_MOBILE} />
+              <FavoriteButton active={item.isFavorite} onClick={handleToggle} />
             )}
           </div>
         </div>
@@ -262,7 +254,8 @@ export default function ItemCard({
             </h3>
           </div>
 
-          <div className={`flex items-center gap-0.5 shrink-0 ${CARD_ACTIONS_REVEAL}`}>
+          {/* Negative margins keep the 32px targets without making the header row taller */}
+          <div className={`-my-1.5 -mr-1.5 flex items-center gap-0.5 shrink-0 ${CARD_ACTIONS_REVEAL}`}>
             {onTogglePin && <PinButton active={item.isPinned} onClick={(e) => onTogglePin(item.id, e)} />}
             {onToggleFavorite && (
               <FavoriteButton active={item.isFavorite} onClick={(e) => onToggleFavorite(item.id, e)} />
@@ -281,7 +274,7 @@ export default function ItemCard({
         {item.contentType === 'FILE' ? (
           <FilePreviewTile item={item} />
         ) : (
-          <div className="mt-2 text-xs font-mono rounded-lg overflow-hidden border border-zinc-800/40 bg-zinc-950/40 p-2.5 max-h-[70px] overflow-y-hidden text-zinc-300">
+          <div className="text-xs font-mono rounded-lg overflow-hidden border border-zinc-800/40 bg-zinc-950/40 p-2.5 max-h-[70px] overflow-y-hidden text-zinc-300">
             {item.contentType === 'TEXT' && item.contentPreview && (
               <pre className="truncate">{item.contentPreview}</pre>
             )}
@@ -295,25 +288,38 @@ export default function ItemCard({
         )}
       </div>
 
-      {/* Card Footer tags and date */}
-      <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-zinc-800/20 text-[10px] text-zinc-500">
-        <CardTags tags={item.tags} className="max-w-[70%]" />
+      {/* Footer: tags left, quick actions right, date last */}
+      <div className="flex items-center gap-2 mt-2 pt-2 border-t border-zinc-800/20 text-[10px] text-zinc-500">
+        <CardTags tags={item.tags} />
 
-        <div className="flex items-center gap-2">
+        <div className={`flex shrink-0 items-center gap-0.5 ${CARD_ACTIONS_REVEAL}`}>
           {item.contentType === 'FILE' && (
-            <div className={`flex items-center gap-0.5 ${CARD_ACTIONS_REVEAL}`}>
+            <>
               <FilePreviewButton
                 file={{ id: item.id, title: item.title, fileName: item.fileName, fileSize: item.fileSize, hasFile: Boolean(item.hasFile), color: typeColor }}
-                className={CARD_FOOTER_BUTTON}
+                className={CARD_ACTION}
               />
               <FileDownloadButton
                 itemId={item.id}
                 fileName={item.fileName || item.title}
                 hasFile={Boolean(item.hasFile)}
-                className={CARD_FOOTER_BUTTON}
+                className={CARD_ACTION}
                 iconClassName="h-3.5 w-3.5"
               />
-            </div>
+            </>
+          )}
+          {item.contentType === 'URL' && item.url && (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Open ${item.title} in a new tab`}
+              title="Open link"
+              className={CARD_ACTION}
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
           )}
           {(item.contentType === 'TEXT' || item.contentType === 'URL') && (
             <button
@@ -322,24 +328,20 @@ export default function ItemCard({
               disabled={isCopying}
               aria-busy={isCopying}
               aria-label={isCopied ? 'Copied' : 'Copy to clipboard'}
-              className={`p-1.5 rounded-md hover:bg-zinc-800 hover:text-zinc-200 transition-colors shrink-0 ${
-                isCopied ? 'text-green-500' : 'text-zinc-500'
-              }`}
               title={isCopied ? 'Copied!' : 'Copy to clipboard'}
+              className={`${CARD_ACTION} ${isCopied ? 'text-green-500!' : ''}`}
             >
               {isCopying ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               ) : isCopied ? (
-                <Check className="h-3.5 w-3.5" />
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
-                <Copy className="h-3.5 w-3.5" />
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
               )}
             </button>
           )}
-          <span className="text-zinc-600 font-mono shrink-0 select-none">
-            {formattedDate}
-          </span>
         </div>
+        <CardDate iso={item.createdAt} className="font-mono text-zinc-500" />
       </div>
     </div>
   );

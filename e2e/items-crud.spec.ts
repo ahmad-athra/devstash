@@ -40,6 +40,61 @@ async function deleteSnippetIfPresent(page: Page, title: string): Promise<void> 
   await expect(drawer).toBeHidden();
 }
 
+// Deletes a leftover link item through the UI, from the links list. Used only for cleanup.
+async function deleteLinkIfPresent(page: Page, title: string): Promise<void> {
+  await page.goto("/items/links");
+  const card = page.getByRole("heading", { name: title, exact: true });
+  if ((await card.count()) === 0) return;
+
+  await card.first().click();
+  const drawer = page.getByRole("dialog", { name: title });
+  await drawer.getByRole("button", { name: "Delete item" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(drawer).toBeHidden();
+}
+
+test.describe("link card", () => {
+  let liveTitle: string | null = null;
+
+  test.afterEach(async ({ page }) => {
+    if (!liveTitle) return;
+    await deleteLinkIfPresent(page, liveTitle);
+    liveTitle = null;
+  });
+
+  test("opens the link in a new tab without opening the drawer", async ({ page, baseURL }) => {
+    const title = `E2E link ${Date.now()}`;
+    const url = `${baseURL}/login`;
+
+    await test.step("create a link from the Add item dialog", async () => {
+      await page.goto("/items/links");
+      await page.getByRole("button", { name: "Add item" }).click();
+
+      const dialog = page.getByRole("dialog", { name: "New link" });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("textbox", { name: "Title" }).fill(title);
+      await dialog.getByRole("textbox", { name: "URL" }).fill(url);
+      await dialog.getByRole("button", { name: "Create Item" }).click();
+      liveTitle = title;
+
+      await expectToast(page, `Created "${title}"`);
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    });
+
+    await test.step("Open link opens a popup to the URL and not the drawer", async () => {
+      const card = page.locator("[data-item-card]").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+      const [popup] = await Promise.all([
+        page.waitForEvent("popup"),
+        card.getByRole("link", { name: `Open ${title} in a new tab` }).click(),
+      ]);
+      await popup.waitForURL((u) => u.href.startsWith(url));
+      await popup.close();
+      await expect(page.getByRole("dialog", { name: title })).toBeHidden();
+    });
+  });
+});
+
 test.describe("item CRUD", () => {
   // Title of the test item while it exists in the database, so a failed run can clean up after itself.
   let liveTitle: string | null = null;

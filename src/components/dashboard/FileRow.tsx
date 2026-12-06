@@ -2,10 +2,10 @@
 
 import React from 'react';
 import type { ItemSummary } from '@/types/dashboard';
-import { formatShortDate } from '@/lib/date';
 import { getFileIconName } from '@/lib/file-icons';
 import { formatFileSize } from '@/lib/file-upload';
 import { DynamicIcon } from './DynamicIcon';
+import { CardDate } from './CardParts';
 import FileDownloadButton from './file-preview/FileDownloadButton';
 import FilePreviewButton from './file-preview/FilePreviewButton';
 
@@ -26,7 +26,6 @@ export default function FileRow({ item, onSelect }: FileRowProps) {
   const fileName = item.fileName || item.title;
   const hasFile = Boolean(item.hasFile);
   const size = item.fileSize ? formatFileSize(item.fileSize) : '—';
-  const uploaded = formatShortDate(item.createdAt);
   const rowStyle = { '--card-color': item.itemType.color } as React.CSSProperties;
 
   return (
@@ -49,15 +48,13 @@ export default function FileRow({ item, onSelect }: FileRowProps) {
           </p>
           {/* Mobile: size and date stack under the name */}
           <p className="truncate font-mono text-[11px] text-zinc-500 sm:hidden">
-            {size} · <span title={`Uploaded ${uploaded}`}>{uploaded}</span>
+            {size} · <CardDate iso={item.createdAt} olderFormat="short" />
           </p>
         </div>
       </div>
 
       <span className="hidden font-mono text-xs text-zinc-500 sm:block">{size}</span>
-      <span className="hidden text-xs text-zinc-500 sm:block" title={`Uploaded ${uploaded}`}>
-        {uploaded}
-      </span>
+      <CardDate iso={item.createdAt} olderFormat="short" className="hidden text-xs text-zinc-500 sm:block" />
 
       <div className="flex shrink-0 items-center justify-end gap-0.5">
         <FilePreviewButton
