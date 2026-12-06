@@ -1,11 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Download, FileText, ImageIcon, ImageOff, Loader2 } from 'lucide-react';
 import type { Item } from '@/types/dashboard';
 import { formatFileSize, getFileExtension, isStorageKey } from '@/lib/file-upload';
 import { getItemFileUrl } from '@/lib/item-api';
+import { useEditorFullscreen } from '@/components/editor/EditorFullscreen';
+import { EditorFullscreenButton } from '@/components/editor/EditorHeaderButtons';
+import { EDITOR_HEADER } from '@/components/editor/editor-styles';
+import ImageFullscreen from './ImageFullscreen';
 
 interface ItemFileViewProps {
   item: Item;
@@ -19,6 +23,8 @@ export default function ItemFileView({ item }: ItemFileViewProps) {
   const hasFile = isStorageKey(item.fileUrl);
   const [imageStatus, setImageStatus] = useState<'loading' | 'loaded' | 'error'>(hasFile ? 'loading' : 'error');
   const [isDownloading, setIsDownloading] = useState(false);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const fullscreen = useEditorFullscreen(frameRef);
   const fileName = item.fileName || 'file';
   const extension = getFileExtension(fileName);
 
@@ -45,7 +51,14 @@ export default function ItemFileView({ item }: ItemFileViewProps) {
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[color-mix(in_srgb,var(--type-color)_25%,transparent)] bg-zinc-900/30">
+    <div ref={frameRef} className="overflow-hidden rounded-xl border border-[color-mix(in_srgb,var(--type-color)_25%,transparent)] bg-zinc-900/30">
+      {isImage && (
+        <div className={`${EDITOR_HEADER} pl-3 pr-1`}>
+          <ImageIcon className="h-3.5 w-3.5 shrink-0 text-(--type-color)" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate font-mono text-xs text-zinc-400" title={fileName}>{fileName}</span>
+          <EditorFullscreenButton disabled={imageStatus !== 'loaded'} onClick={fullscreen.enter} />
+        </div>
+      )}
       {isImage && (
         <div className="relative flex min-h-32 items-center justify-center border-b border-zinc-800/80 bg-zinc-950/70 p-3">
           {imageStatus === 'loading' && (
@@ -94,6 +107,17 @@ export default function ItemFileView({ item }: ItemFileViewProps) {
           <span className="hidden min-[400px]:inline">Download</span>
         </button>
       </div>
+
+      {isImage && (
+        <ImageFullscreen
+          open={fullscreen.open}
+          onOpenChange={fullscreen.setOpen}
+          accentColor={fullscreen.accentColor}
+          itemId={item.id}
+          title={item.title}
+          fileName={fileName}
+        />
+      )}
     </div>
   );
 }

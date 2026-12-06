@@ -4,6 +4,9 @@ import React from 'react';
 import { ItemSummary } from '@/types/dashboard';
 import { DynamicIcon } from './DynamicIcon';
 import ItemCard from './ItemCard';
+import ImageCard from './ImageCard';
+
+const isImageItem = (item: ItemSummary) => item.itemType.name.toLowerCase() === 'image';
 
 interface ItemGridProps {
   items: ItemSummary[];
@@ -32,23 +35,38 @@ export default function ItemGrid({
     );
   }
 
+  // Image-only lists (e.g. /items/images) are a gallery: 3 columns from lg, 2 from sm
+  const isGallery = items.every(isImageItem);
+
   return (
     <div className="space-y-4">
       <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
         Items ({items.length})
       </h2>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {items.map((item) => (
-          <ItemCard
-            key={item.id}
-            item={item}
-            variant="grid"
-            onSelect={onItemSelect}
-            onToggleFavorite={onToggleFavorite}
-            onTogglePin={onTogglePin}
-          />
-        ))}
+      <div
+        className={`grid gap-4 grid-cols-1 lg:grid-cols-3 ${isGallery ? 'sm:grid-cols-2' : 'md:grid-cols-2'}`}
+      >
+        {items.map((item) =>
+          isImageItem(item) ? (
+            <ImageCard
+              key={item.id}
+              item={item}
+              onSelect={onItemSelect}
+              onToggleFavorite={onToggleFavorite}
+              onTogglePin={onTogglePin}
+            />
+          ) : (
+            <ItemCard
+              key={item.id}
+              item={item}
+              variant="grid"
+              onSelect={onItemSelect}
+              onToggleFavorite={onToggleFavorite}
+              onTogglePin={onTogglePin}
+            />
+          )
+        )}
       </div>
     </div>
   );

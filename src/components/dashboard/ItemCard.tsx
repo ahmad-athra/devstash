@@ -25,7 +25,7 @@ const formatBytes = (bytes?: number) => {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 };
 
-const BASE_CARD_INTERACTION_CLASSES =
+export const BASE_CARD_INTERACTION_CLASSES =
   'group border border-l-[3.5px] rounded-r-xl rounded-l-md cursor-pointer hover:border-[color-mix(in_srgb,var(--card-color)_40%,rgba(63,63,70,0.8))] hover:shadow-[0_8px_28px_-6px_color-mix(in_srgb,var(--card-color)_25%,transparent),inset_0_0_25px_-12px_color-mix(in_srgb,var(--card-color)_20%,transparent)] transition-all duration-300';
 
 export default function ItemCard({

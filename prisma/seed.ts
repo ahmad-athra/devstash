@@ -4,6 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import * as dotenv from "dotenv";
 import * as bcrypt from "bcryptjs";
 import { MOCK_ITEMS, MOCK_COLLECTIONS, MOCK_ITEM_TYPES } from "../src/lib/mockData";
+import { seedFileItems } from "./seed-files";
 
 dotenv.config();
 
@@ -182,6 +183,9 @@ async function main() {
         },
       });
     }
+
+    // 5. Seed file & image items with generated uploads (needs Filebase)
+    await seedFileItems(prisma, demoUser.id, getDbTypeId);
   } else {
     console.log("-> Skipping mock collections and items seeding (Production/Non-development environment).");
   }

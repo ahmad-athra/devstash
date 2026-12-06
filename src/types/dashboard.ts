@@ -25,6 +25,8 @@ export interface ItemSummary {
   url?: string;
   fileName?: string;
   fileSize?: number;
+  /** Whether a file / image item has an uploaded file in storage (seeded placeholders don't) */
+  hasFile?: boolean;
   language?: string;
   isFavorite: boolean;
   isPinned: boolean;
@@ -35,7 +37,7 @@ export interface ItemSummary {
 }
 
 // Full item detail, from GET /api/items/[id] (or a client-only item being created / edited)
-export interface Item extends Omit<ItemSummary, 'contentPreview'> {
+export interface Item extends Omit<ItemSummary, 'contentPreview' | 'hasFile'> {
   content?: string;
   fileUrl?: string;
   collections: { id: string; name: string }[];
