@@ -3,11 +3,16 @@ import type { CreateItemFieldErrors, CreateItemInput } from '@/lib/item-schema';
 
 // URL of a file / image item's file on the download proxy (GET /api/items/[id]/file).
 // `download` asks for the original as an attachment; `thumbnail` for an image's small
-// preview version; otherwise images are served inline.
-export function getItemFileUrl(id: string, options: { download?: boolean; thumbnail?: boolean } = {}): string {
+// preview version; `preview` for a PDF shown inline or a text file as plain text;
+// otherwise images are served inline.
+export function getItemFileUrl(
+  id: string,
+  options: { download?: boolean; thumbnail?: boolean; preview?: boolean } = {},
+): string {
   const url = `/api/items/${encodeURIComponent(id)}/file`;
   if (options.download) return `${url}?download=1`;
   if (options.thumbnail) return `${url}?variant=thumb`;
+  if (options.preview) return `${url}?preview=1`;
   return url;
 }
 

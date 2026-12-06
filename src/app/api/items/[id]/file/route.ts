@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getItemFile } from "@/lib/db/items";
-import { buildContentDisposition, getStoredMimeType, getThumbnailKey, THUMBNAIL_MIME_TYPE } from "@/lib/file-upload";
+import { buildContentDisposition, getThumbnailKey, THUMBNAIL_MIME_TYPE } from "@/lib/file-upload";
+import { getFileResponseMode } from "@/lib/file-preview";
 import { getFile } from "@/lib/storage";
 
 // Download proxy for a file / image item: streams the file from storage through the
 // app, so the bucket stays private and the browser never makes a cross-origin request.
 // `?download=1` always saves the original file. `?variant=thumb` serves an image's small
 // WebP thumbnail (cards, drawer preview), falling back to the original when an image
-// has none. Otherwise images are shown inline and other files are saved.
+// has none. `?preview=1` shows a PDF in the browser's viewer and a text file as plain
+// text (see getFileResponseMode). Otherwise images are shown inline and other files are saved.
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/items/[id]/file">) {
   try {
     const session = await auth();
@@ -35,15 +37,18 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/items/[id]/f
       return NextResponse.json({ error: "File not found" }, { status: 404 });
     }
 
-    const inline = !download && isImage;
+    const mode = getFileResponseMode(itemFile.typeName, itemFile.fileName, {
+      download,
+      preview: params.get("preview") === "1",
+    });
     const headers = new Headers({
       // From the stored extension (never from the uploader); thumbnails are always WebP
-      "Content-Type": thumbnail ? THUMBNAIL_MIME_TYPE : getStoredMimeType(itemFile.fileName),
-      "Content-Disposition": buildContentDisposition(itemFile.fileName, inline ? "inline" : "attachment"),
+      "Content-Type": thumbnail ? THUMBNAIL_MIME_TYPE : mode.contentType,
+      "Content-Disposition": buildContentDisposition(itemFile.fileName, mode.inline ? "inline" : "attachment"),
       // A stored file never changes: its key is new for every upload
       "Cache-Control": "private, max-age=86400",
       "X-Content-Type-Options": "nosniff",
-      // An SVG opened directly can't run scripts or load anything
+      // A file opened directly (SVG, PDF, text preview) can't run scripts or load anything
       "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
     });
     const size = stored.size ?? (thumbnail ? null : itemFile.fileSize);

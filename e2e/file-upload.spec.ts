@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // Uploads go to a real S3 bucket, which CI does not have configured yet.
 test.skip(!process.env.FILEBASE_BUCKET, "FILEBASE_BUCKET is not set, so file uploads cannot run here");
@@ -9,6 +9,14 @@ const PNG_BYTES = Buffer.from(
   "base64",
 );
 
+// A minimal one-page PDF; only the %PDF header matters to the upload checks.
+function tinyPdf(): Buffer {
+  return Buffer.from(
+    "%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
+      "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R/Size 4>>\n%%EOF\n",
+  );
+}
+
 async function expectToast(page: Page, text: string): Promise<void> {
   const toast = page.getByText(text, { exact: true });
   await expect(toast).toBeVisible();
@@ -17,9 +25,10 @@ async function expectToast(page: Page, text: string): Promise<void> {
 }
 
 // Deletes a leftover test item through the UI, from its type list. Used only for cleanup.
-async function deleteItemIfPresent(page: Page, listPath: string, title: string): Promise<void> {
+// File items are listed as rows showing the file name; other items as cards with a title heading.
+async function deleteItemIfPresent(page: Page, listPath: string, title: string, fileName?: string): Promise<void> {
   await page.goto(listPath);
-  const card = page.getByRole("heading", { name: title, exact: true });
+  const card = fileName ? fileRow(page, fileName).getByText(fileName, { exact: true }) : page.getByRole("heading", { name: title, exact: true });
   if ((await card.count()) === 0) return;
 
   await card.first().click();
@@ -27,6 +36,23 @@ async function deleteItemIfPresent(page: Page, listPath: string, title: string):
   await drawer.getByRole("button", { name: "Delete item" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(drawer).toBeHidden();
+}
+
+function fileRow(page: Page, fileName: string): Locator {
+  return page.getByRole("listitem").filter({ hasText: fileName });
+}
+
+// Creates a file item through the Add item dialog and waits until its row is listed.
+async function createFileItem(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, title: string): Promise<void> {
+  await page.goto("/items/files");
+  await page.getByRole("button", { name: "Add item" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "New file" });
+  await expect(dialog).toBeVisible();
+  await dialog.locator('input[type="file"]').setInputFiles(file);
+  await expect(dialog.getByText("Ready to upload", { exact: true })).toBeVisible();
+  await dialog.getByRole("textbox", { name: "Title" }).fill(title);
+  await dialog.getByRole("button", { name: "Create Item" }).click();
 }
 
 async function readDownload(download: { createReadStream(): Promise<NodeJS.ReadableStream | null> }): Promise<Buffer> {
@@ -37,11 +63,11 @@ async function readDownload(download: { createReadStream(): Promise<NodeJS.Reada
 }
 
 test.describe("file and image upload", () => {
-  let live: { listPath: string; title: string } | null = null;
+  let live: { listPath: string; title: string; fileName?: string } | null = null;
 
   test.afterEach(async ({ page }) => {
     if (!live) return;
-    await deleteItemIfPresent(page, live.listPath, live.title);
+    await deleteItemIfPresent(page, live.listPath, live.title, live.fileName);
     live = null;
   });
 
@@ -132,33 +158,58 @@ test.describe("file and image upload", () => {
     });
   });
 
-  test("uploads a markdown file, downloads and deletes it", async ({ page }) => {
+  test("lists a markdown file as a row, downloads and previews it, then deletes it", async ({ page }) => {
     const stamp = Date.now();
     const fileName = `e2e-notes-${stamp}.md`;
     const title = `E2E file ${stamp}`;
-    const body = Buffer.from(`# E2E notes ${stamp}\n\nHello from the upload test.\n`);
+    const heading = `E2E notes ${stamp}`;
+    const body = Buffer.from(`# ${heading}\n\nHello from the upload test.\n`);
+    const row = fileRow(page, fileName);
+    const drawer = page.getByRole("dialog", { name: title });
+    const preview = page.getByRole("dialog", { name: fileName });
 
     await test.step("pick and create the file", async () => {
-      await page.goto("/items/files");
-      await page.getByRole("button", { name: "Add item" }).click();
+      live = { listPath: "/items/files", title, fileName };
+      await createFileItem(page, { name: fileName, mimeType: "text/markdown", buffer: body }, title);
 
       const dialog = page.getByRole("dialog", { name: "New file" });
-      await expect(dialog).toBeVisible();
-      await dialog.locator('input[type="file"]').setInputFiles({ name: fileName, mimeType: "text/markdown", buffer: body });
-      await expect(dialog.getByText("Ready to upload", { exact: true })).toBeVisible();
-
-      await dialog.getByRole("textbox", { name: "Title" }).fill(title);
-      await dialog.getByRole("button", { name: "Create Item" }).click();
-      live = { listPath: "/items/files", title };
-
       await expectToast(page, `Created "${title}"`);
       await expect(dialog).toBeHidden();
-      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     });
 
-    await test.step("download it from the drawer", async () => {
-      await page.getByRole("heading", { name: title, exact: true }).click();
-      const drawer = page.getByRole("dialog", { name: title });
+    await test.step("the file is listed as a row with its file name", async () => {
+      await expect(row).toHaveCount(1);
+      await expect(row.getByText(fileName, { exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
+    });
+
+    await test.step("the row Download button downloads without opening the drawer", async () => {
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        row.getByRole("button", { name: `Download ${fileName}` }).click(),
+      ]);
+      expect(download.suggestedFilename()).toBe(fileName);
+      expect((await readDownload(download)).equals(body)).toBe(true);
+      await expect(drawer).toBeHidden();
+    });
+
+    await test.step("the row Preview button renders the Markdown without opening the drawer", async () => {
+      await row.getByRole("button", { name: `Preview ${fileName}` }).click();
+      await expect(preview).toBeVisible();
+      await expect(preview.getByRole("heading", { name: heading })).toBeVisible();
+      await expect(drawer).toBeHidden();
+
+      await page.keyboard.press("Escape");
+      await expect(preview).toBeHidden();
+      await expect(drawer).toBeHidden();
+    });
+
+    await test.step("clicking the row opens the drawer", async () => {
+      await row.getByText(fileName, { exact: true }).click();
+      await expect(drawer).toBeVisible();
+    });
+
+    await test.step("the drawer download works", async () => {
       const [download] = await Promise.all([
         page.waitForEvent("download"),
         drawer.getByRole("button", { name: `Download ${fileName}` }).click(),
@@ -167,12 +218,59 @@ test.describe("file and image upload", () => {
       expect((await readDownload(download)).equals(body)).toBe(true);
     });
 
+    await test.step("the drawer preview opens the same view and Escape closes only the preview", async () => {
+      await drawer.getByRole("button", { name: `Preview ${fileName}` }).click();
+      await expect(preview).toBeVisible();
+      await expect(preview.getByRole("heading", { name: heading })).toBeVisible();
+
+      await page.keyboard.press("Escape");
+      await expect(preview).toBeHidden();
+      await expect(drawer).toBeVisible();
+    });
+
     await test.step("delete it", async () => {
-      const drawer = page.getByRole("dialog", { name: title });
       await drawer.getByRole("button", { name: "Delete item" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
       await expectToast(page, `Deleted "${title}"`);
       await expect(drawer).toBeHidden();
+      await expect(row).toHaveCount(0);
+      live = null;
+    });
+  });
+
+  test("opens a PDF preview in a new tab served inline", async ({ page, context }) => {
+    const stamp = Date.now();
+    const fileName = `e2e-doc-${stamp}.pdf`;
+    const title = `E2E pdf ${stamp}`;
+    const row = fileRow(page, fileName);
+
+    await test.step("create the PDF file", async () => {
+      live = { listPath: "/items/files", title, fileName };
+      await createFileItem(page, { name: fileName, mimeType: "application/pdf", buffer: tinyPdf() }, title);
+      await expectToast(page, `Created "${title}"`);
+      await expect(row).toHaveCount(1);
+    });
+
+    await test.step("the preview link opens a new tab with an inline PDF response", async () => {
+      const link = row.getByRole("link", { name: `Preview ${fileName} in a new tab` });
+      // Listen on the context before clicking: the new tab's navigation can finish before the page event arrives
+      const responsePromise = context.waitForEvent("response", (r) => /\/api\/items\/[^/]+\/file\?preview=1/.test(r.url()));
+      const [newPage, response] = await Promise.all([context.waitForEvent("page"), responsePromise, link.click()]);
+
+      expect(response.status()).toBe(200);
+      expect(response.headers()["content-type"]).toContain("application/pdf");
+      expect(response.headers()["content-disposition"]).toMatch(/^inline/);
+      await newPage.close();
+      await expect(page.getByRole("dialog", { name: title })).toBeHidden();
+    });
+
+    await test.step("delete it", async () => {
+      await row.getByText(fileName, { exact: true }).click();
+      const drawer = page.getByRole("dialog", { name: title });
+      await drawer.getByRole("button", { name: "Delete item" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+      await expectToast(page, `Deleted "${title}"`);
+      await expect(row).toHaveCount(0);
       live = null;
     });
   });

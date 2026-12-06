@@ -57,4 +57,10 @@ describe('getItemFileUrl', () => {
     expect(getItemFileUrl('x', { thumbnail: true })).toBe('/api/items/x/file?variant=thumb');
     expect(getItemFileUrl('x', { thumbnail: true, download: true })).toBe('/api/items/x/file?download=1');
   });
+
+  it('adds ?preview=1 for previews, but download and thumbnail win', () => {
+    expect(getItemFileUrl('x', { preview: true })).toBe('/api/items/x/file?preview=1');
+    expect(getItemFileUrl('x', { preview: true, download: true })).toBe('/api/items/x/file?download=1');
+    expect(getItemFileUrl('x', { preview: true, thumbnail: true })).toBe('/api/items/x/file?variant=thumb');
+  });
 });

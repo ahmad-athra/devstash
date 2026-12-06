@@ -44,7 +44,7 @@ interface CodeEditorProps {
 const LINE_HEIGHT = 19;
 const PADDING_Y = 12;
 
-const EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
+export const EDITOR_OPTIONS: editor.IStandaloneEditorConstructionOptions = {
   fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace',
   fontSize: 12,
   lineHeight: LINE_HEIGHT,

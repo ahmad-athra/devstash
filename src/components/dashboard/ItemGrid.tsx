@@ -5,8 +5,10 @@ import { ItemSummary } from '@/types/dashboard';
 import { DynamicIcon } from './DynamicIcon';
 import ItemCard from './ItemCard';
 import ImageCard from './ImageCard';
+import FileRow, { FILE_ROW_COLUMNS } from './FileRow';
 
 const isImageItem = (item: ItemSummary) => item.itemType.name.toLowerCase() === 'image';
+const isFileItem = (item: ItemSummary) => item.itemType.name.toLowerCase() === 'file';
 
 interface ItemGridProps {
   items: ItemSummary[];
@@ -35,6 +37,34 @@ export default function ItemGrid({
     );
   }
 
+  // File-only lists (e.g. /items/files) are a single-column list, like a file manager
+  if (items.every(isFileItem)) {
+    return (
+      <div className="space-y-4">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+          Files ({items.length})
+        </h2>
+
+        <div className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/30">
+          <div
+            aria-hidden="true"
+            className={`hidden border-b border-zinc-800/80 bg-zinc-950/40 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 ${FILE_ROW_COLUMNS}`}
+          >
+            <span className="pl-12">Name</span>
+            <span>Size</span>
+            <span>Uploaded</span>
+            <span />
+          </div>
+          <ul className="divide-y divide-zinc-800/60">
+            {items.map((item) => (
+              <FileRow key={item.id} item={item} onSelect={onItemSelect} />
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
   // Image-only lists (e.g. /items/images) are a gallery: 3 columns from lg, 2 from sm
   const isGallery = items.every(isImageItem);
 
@@ -55,6 +85,7 @@ export default function ItemGrid({
               onSelect={onItemSelect}
               onToggleFavorite={onToggleFavorite}
               onTogglePin={onTogglePin}
+              layout={isGallery ? 'gallery' : 'fill'}
             />
           ) : (
             <ItemCard

@@ -1,15 +1,21 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { toast } from 'sonner';
-import { Download, FileText, ImageIcon, ImageOff, Loader2 } from 'lucide-react';
+import { Download, ImageIcon, ImageOff, Loader2 } from 'lucide-react';
 import type { Item } from '@/types/dashboard';
 import { formatFileSize, getFileExtension, isStorageKey } from '@/lib/file-upload';
 import { getItemFileUrl } from '@/lib/item-api';
+import { getFileIconName } from '@/lib/file-icons';
+import { DynamicIcon } from '../DynamicIcon';
+import { useFileDownload } from '@/hooks/use-file-download';
 import { useEditorFullscreen } from '@/components/editor/EditorFullscreen';
 import { EditorFullscreenButton } from '@/components/editor/EditorHeaderButtons';
 import { EDITOR_HEADER } from '@/components/editor/editor-styles';
 import ImageFullscreen from './ImageFullscreen';
+import FilePreviewButton from '../file-preview/FilePreviewButton';
+
+const FILE_ACTION_BUTTON =
+  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--type-color)_40%,transparent)] bg-[color-mix(in_srgb,var(--type-color)_14%,transparent)] px-3 text-xs font-semibold text-zinc-100 hover:bg-[color-mix(in_srgb,var(--type-color)_24%,transparent)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--type-color)_45%,transparent)]';
 
 interface ItemFileViewProps {
   item: Item;
@@ -22,33 +28,11 @@ export default function ItemFileView({ item }: ItemFileViewProps) {
   // Items without an uploaded file (e.g. seeded demo data) don't request it at all
   const hasFile = isStorageKey(item.fileUrl);
   const [imageStatus, setImageStatus] = useState<'loading' | 'loaded' | 'error'>(hasFile ? 'loading' : 'error');
-  const [isDownloading, setIsDownloading] = useState(false);
   const frameRef = useRef<HTMLDivElement>(null);
   const fullscreen = useEditorFullscreen(frameRef);
   const fileName = item.fileName || 'file';
   const extension = getFileExtension(fileName);
-
-  // Fetched first, so a missing file shows a toast instead of saving an error page
-  const handleDownload = async () => {
-    setIsDownloading(true);
-    try {
-      const res = await fetch(getItemFileUrl(item.id, { download: true }));
-      if (!res.ok) {
-        toast.error(res.status === 404 ? 'This file is no longer available' : 'Could not download the file');
-        return;
-      }
-      const url = URL.createObjectURL(await res.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      toast.error('Could not download the file');
-    } finally {
-      setIsDownloading(false);
-    }
-  };
+  const { download: handleDownload, isDownloading } = useFileDownload(item.id, fileName);
 
   return (
     <div ref={frameRef} className="overflow-hidden rounded-xl border border-[color-mix(in_srgb,var(--type-color)_25%,transparent)] bg-zinc-900/30">
@@ -83,11 +67,11 @@ export default function ItemFileView({ item }: ItemFileViewProps) {
         </div>
       )}
 
-      <div className="flex items-center gap-3 p-3 min-w-0">
+      <div className="flex items-center gap-2 p-3 min-w-0">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--type-color)_12%,transparent)] text-(--type-color)">
-          {isImage ? <ImageIcon className="h-5 w-5" aria-hidden="true" /> : <FileText className="h-5 w-5" aria-hidden="true" />}
+          {isImage ? <ImageIcon className="h-5 w-5" aria-hidden="true" /> : <DynamicIcon name={getFileIconName(fileName)} className="h-5 w-5" aria-hidden="true" />}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="ml-1 min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-zinc-200" title={fileName}>{fileName}</p>
           <p className="flex items-center gap-1.5 text-xs text-zinc-500">
             {extension && <span className="font-mono uppercase">{extension}</span>}
@@ -95,13 +79,20 @@ export default function ItemFileView({ item }: ItemFileViewProps) {
             {item.fileSize ? <span className="font-mono">{formatFileSize(item.fileSize)}</span> : null}
           </p>
         </div>
+        {!isImage && (
+          <FilePreviewButton
+            file={{ id: item.id, title: item.title, fileName: item.fileName, fileSize: item.fileSize, hasFile, color: item.itemType.color }}
+            className={FILE_ACTION_BUTTON}
+            showLabel
+          />
+        )}
         <button
           type="button"
           onClick={handleDownload}
           disabled={isDownloading || !hasFile}
           aria-label={`Download ${fileName}`}
           title={hasFile ? 'Download' : 'File not available'}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--type-color)_40%,transparent)] bg-[color-mix(in_srgb,var(--type-color)_14%,transparent)] px-3 text-xs font-semibold text-zinc-100 hover:bg-[color-mix(in_srgb,var(--type-color)_24%,transparent)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--type-color)_45%,transparent)]"
+          className={FILE_ACTION_BUTTON}
         >
           {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
           <span className="hidden min-[400px]:inline">Download</span>
