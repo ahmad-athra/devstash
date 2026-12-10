@@ -178,6 +178,11 @@ export function isStorageKey(value: string | null | undefined): value is string 
   return typeof value === 'string' && value.startsWith('users/') && !value.includes('..');
 }
 
+// Whether a storage key sits under this user's own folder (`users/{userId}/`)
+export function isOwnStorageKey(value: string | null | undefined, userId: string): value is string {
+  return isStorageKey(value) && userId.length > 0 && value.startsWith(`users/${userId}/`);
+}
+
 // Thumbnails: a small WebP stored next to each image, used by cards and the drawer
 // preview so the full image is only fetched on download
 export const THUMBNAIL_MAX_SIZE = 640;

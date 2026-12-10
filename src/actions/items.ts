@@ -7,6 +7,7 @@ import {
   updateItem as updateItemQuery,
 } from "@/lib/db/items";
 import { getThumbnailKey, isUploadKind } from "@/lib/file-upload";
+import { checkRateLimit, getRateLimitErrorMessage } from "@/lib/rate-limit";
 import { deleteFiles } from "@/lib/storage";
 import {
   createItemSchema,
@@ -18,6 +19,13 @@ import {
   type UpdateItemInput,
 } from "@/lib/item-schema";
 import type { Item } from "@/types/dashboard";
+
+// Per-user limit on creating, editing and deleting items (tags are a shared table,
+// so unlimited writes could flood it). Returns the error to show when over it.
+async function checkItemWriteLimit(userId: string): Promise<string | null> {
+  const rateLimit = await checkRateLimit("itemWrite", `user:${userId}`);
+  return rateLimit.success ? null : getRateLimitErrorMessage(rateLimit.reset).message;
+}
 
 export type ItemFieldErrors = Partial<Record<keyof UpdateItemInput, string[]>>;
 
@@ -33,6 +41,16 @@ export async function updateItem(itemId: string, data: UpdateItemInput): Promise
       return { success: false, error: "You must be signed in to edit items" };
     }
 
+    const limitError = await checkItemWriteLimit(userId);
+    if (limitError) {
+      return { success: false, error: limitError };
+    }
+
+    const parsedId = itemIdSchema.safeParse(itemId);
+    if (!parsedId.success) {
+      return { success: false, error: "Item not found" };
+    }
+
     const parsed = updateItemSchema.safeParse(data);
     if (!parsed.success) {
       return {
@@ -43,7 +61,7 @@ export async function updateItem(itemId: string, data: UpdateItemInput): Promise
     }
 
     // Scoped by owner: a missing item and someone else's item look the same
-    const updated = await updateItemQuery(itemId, userId, parsed.data);
+    const updated = await updateItemQuery(parsedId.data, userId, parsed.data);
     if (!updated) {
       return { success: false, error: "Item not found" };
     }
@@ -65,6 +83,11 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
     const userId = session?.user?.id;
     if (!userId) {
       return { success: false, error: "You must be signed in to delete items" };
+    }
+
+    const limitError = await checkItemWriteLimit(userId);
+    if (limitError) {
+      return { success: false, error: limitError };
     }
 
     const parsedId = itemIdSchema.safeParse(itemId);
@@ -105,6 +128,11 @@ export async function createItem(data: CreateItemInput): Promise<CreateItemResul
     const userId = session?.user?.id;
     if (!userId) {
       return { success: false, error: "You must be signed in to create items" };
+    }
+
+    const limitError = await checkItemWriteLimit(userId);
+    if (limitError) {
+      return { success: false, error: limitError };
     }
 
     const parsed = createItemSchema.safeParse(data);

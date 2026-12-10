@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { auth, updateItemQuery, deleteItemQuery, createItemQuery, deleteFiles } = vi.hoisted(() => ({
+const { auth, updateItemQuery, deleteItemQuery, createItemQuery, deleteFiles, checkRateLimit } = vi.hoisted(() => ({
+  checkRateLimit: vi.fn(),
   deleteFiles: vi.fn(),
   createItemQuery: vi.fn(),
   deleteItemQuery: vi.fn(),
@@ -10,6 +11,10 @@ const { auth, updateItemQuery, deleteItemQuery, createItemQuery, deleteFiles } =
 
 vi.mock("@/auth", () => ({ auth }));
 vi.mock("@/lib/storage", () => ({ deleteFiles }));
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  checkRateLimit,
+}));
 vi.mock("@/lib/db/items", () => ({
   updateItem: updateItemQuery,
   deleteItem: deleteItemQuery,
@@ -21,9 +26,60 @@ import type { Item } from "@/types/dashboard";
 
 const validData = { title: "  New title ", tags: [" a ", "a", "b"] };
 
+const NOW = new Date("2026-12-10T12:00:00.000Z");
+const RATE_LIMITED_ERROR = "Too many attempts. Please try again in 1 minute.";
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+  checkRateLimit.mockResolvedValue({ success: true, remaining: 59, reset: Date.now() });
+});
+
+function rateLimitUser() {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  checkRateLimit.mockResolvedValue({ success: false, remaining: 0, reset: NOW.getTime() + 30_000 });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("item write rate limit", () => {
+  beforeEach(() => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+    rateLimitUser();
+  });
+
+  it("stops updateItem before validating or touching the db", async () => {
+    await expect(updateItem("item-1", validData)).resolves.toEqual({ success: false, error: RATE_LIMITED_ERROR });
+    expect(checkRateLimit).toHaveBeenCalledWith("itemWrite", "user:user-1");
+    expect(updateItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("stops deleteItem before touching the db or storage", async () => {
+    await expect(deleteItem("item-1")).resolves.toEqual({ success: false, error: RATE_LIMITED_ERROR });
+    expect(checkRateLimit).toHaveBeenCalledWith("itemWrite", "user:user-1");
+    expect(deleteItemQuery).not.toHaveBeenCalled();
+    expect(deleteFiles).not.toHaveBeenCalled();
+  });
+
+  it("stops createItem before touching the db", async () => {
+    await expect(createItem({ type: "note", title: "T", tags: [] })).resolves.toEqual({
+      success: false,
+      error: RATE_LIMITED_ERROR,
+    });
+    expect(checkRateLimit).toHaveBeenCalledWith("itemWrite", "user:user-1");
+    expect(createItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("does not count unauthenticated calls", async () => {
+    auth.mockResolvedValue(null);
+
+    await updateItem("item-1", validData);
+
+    expect(checkRateLimit).not.toHaveBeenCalled();
+  });
 });
 
 describe("updateItem action", () => {
@@ -42,6 +98,15 @@ describe("updateItem action", () => {
     const result = await updateItem("item-1", validData);
 
     expect(result.success).toBe(false);
+    expect(updateItemQuery).not.toHaveBeenCalled();
+  });
+
+  it("returns Item not found for an invalid item id without touching the db", async () => {
+    auth.mockResolvedValue({ user: { id: "user-1" } });
+
+    await expect(updateItem("", validData)).resolves.toEqual({ success: false, error: "Item not found" });
+    await expect(updateItem("x".repeat(65), validData)).resolves.toEqual({ success: false, error: "Item not found" });
+    await expect(updateItem(42 as unknown as string, validData)).resolves.toEqual({ success: false, error: "Item not found" });
     expect(updateItemQuery).not.toHaveBeenCalled();
   });
 

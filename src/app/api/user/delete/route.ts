@@ -1,40 +1,40 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { deleteUserAccount } from "@/lib/db/users";
 import { sendAccountDeletionEmail } from "@/lib/mail";
+import { checkRateLimit, createRateLimitResponse } from "@/lib/rate-limit";
+
+function errorResponse(error: string, status: number) {
+  return NextResponse.json({ success: false, error }, { status });
+}
 
 export async function DELETE() {
   try {
     const session = await auth();
-
-    if (!session || !session.user || !session.user.id) {
-      return new NextResponse("Unauthorized", { status: 401 });
+    const userId = session?.user?.id;
+    if (!userId) {
+      return errorResponse("Unauthorized", 401);
     }
 
-    const userId = session.user.id;
-    const userEmail = session.user.email;
-
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      return new NextResponse("User not found", { status: 404 });
+    const rateLimit = await checkRateLimit("deleteAccount", `user:${userId}`);
+    if (!rateLimit.success) {
+      return createRateLimitResponse(rateLimit);
     }
 
-    // Delete user (Prisma cascade will delete accounts, sessions, items, collections, etc.)
-    await prisma.user.delete({
-      where: { id: userId },
-    });
+    // Deletes the user (the cascade takes their data) and their stored files
+    const deleted = await deleteUserAccount(userId);
+    if (!deleted) {
+      return errorResponse("User not found", 404);
+    }
 
-    // Send confirmation email
+    const userEmail = session.user?.email;
     if (userEmail) {
       await sendAccountDeletionEmail(userEmail);
     }
 
-    return NextResponse.json({ success: true, message: "Account deleted successfully" });
+    return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[USER_DELETE]", error);
-    return new NextResponse("Internal Error", { status: 500 });
+    return errorResponse("Internal Error", 500);
   }
 }

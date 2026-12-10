@@ -38,8 +38,8 @@ export default function ProfileClient({ hasPasswordLogin }: ProfileClientProps) 
       });
 
       if (!res.ok) {
-        const err = await res.text();
-        throw new Error(err || 'Failed to change password');
+        const body: { error?: string } | null = await res.json().catch(() => null);
+        throw new Error(body?.error || 'Failed to change password');
       }
 
       setPasswordMsg({ type: 'success', text: 'Password successfully updated.' });
@@ -92,8 +92,9 @@ export default function ProfileClient({ hasPasswordLogin }: ProfileClientProps) 
 
           <form onSubmit={handlePasswordChange} className="space-y-4 max-w-md">
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1.5">Current Password</label>
+              <label htmlFor="current-password" className="block text-xs font-medium text-zinc-400 mb-1.5">Current Password</label>
               <input
+                id="current-password"
                 type="password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
@@ -103,8 +104,9 @@ export default function ProfileClient({ hasPasswordLogin }: ProfileClientProps) 
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1.5">New Password</label>
+              <label htmlFor="new-password" className="block text-xs font-medium text-zinc-400 mb-1.5">New Password</label>
               <input
+                id="new-password"
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}

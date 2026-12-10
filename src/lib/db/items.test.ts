@@ -212,27 +212,18 @@ describe('getItems', () => {
     expect(items[0].id).toBe('item-1');
   });
 
-  it('falls back to the demo user when no userId is given', async () => {
-    prismaMock.user.findUnique.mockResolvedValue({ id: 'demo-id' });
+  it('always scopes the query to the given userId and never looks up another user', async () => {
     prismaMock.item.findMany.mockResolvedValue([]);
 
-    await getItems();
+    await getItems('user-a');
+    await getItems('user-b');
 
-    expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
-      where: { email: 'demo@devstash.io' },
-    });
+    expect(prismaMock.item.findMany.mock.calls.map((call) => call[0].where)).toEqual([
+      { userId: 'user-a' },
+      { userId: 'user-b' },
+    ]);
+    expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
-    expect(prismaMock.item.findMany.mock.calls[0][0].where).toEqual({ userId: 'demo-id' });
-  });
-
-  it('falls back to the first user when the demo user is missing', async () => {
-    prismaMock.user.findUnique.mockResolvedValue(null);
-    prismaMock.user.findFirst.mockResolvedValue({ id: 'first-id' });
-    prismaMock.item.findMany.mockResolvedValue([]);
-
-    await getItems();
-
-    expect(prismaMock.item.findMany.mock.calls[0][0].where).toEqual({ userId: 'first-id' });
   });
 
   it('queries with select (no include) and does not select collections', async () => {
@@ -301,14 +292,6 @@ describe('getItems', () => {
     expect(item.contentPreview).toBeUndefined();
     expect(item.itemType.name).toBe('link');
   });
-
-  it('returns an empty array when no user exists', async () => {
-    prismaMock.user.findUnique.mockResolvedValue(null);
-    prismaMock.user.findFirst.mockResolvedValue(null);
-
-    await expect(getItems()).resolves.toEqual([]);
-    expect(prismaMock.item.findMany).not.toHaveBeenCalled();
-  });
 });
 
 describe('deleteItem', () => {
@@ -363,14 +346,14 @@ describe('deleteItem', () => {
 describe('getItemFile', () => {
   it('returns the key, name, size and type name scoped to the owner', async () => {
     prismaMock.item.findFirst.mockResolvedValue({
-      fileUrl: 'users/u/file/1-a.pdf',
+      fileUrl: 'users/user-1/file/1-a.pdf',
       fileName: 'a.pdf',
       fileSize: 42,
       itemType: { name: 'file' },
     });
 
     await expect(getItemFile('item-1', 'user-1')).resolves.toEqual({
-      key: 'users/u/file/1-a.pdf',
+      key: 'users/user-1/file/1-a.pdf',
       fileName: 'a.pdf',
       fileSize: 42,
       typeName: 'file',
@@ -381,7 +364,7 @@ describe('getItemFile', () => {
   });
 
   it('falls back to "file" when the item has no file name', async () => {
-    prismaMock.item.findFirst.mockResolvedValue({ fileUrl: 'k', fileName: null, fileSize: null, itemType: { name: 'image' } });
+    prismaMock.item.findFirst.mockResolvedValue({ fileUrl: 'users/user-1/image/1-a.png', fileName: null, fileSize: null, itemType: { name: 'image' } });
 
     await expect(getItemFile('item-1', 'user-1')).resolves.toMatchObject({ fileName: 'file', fileSize: null });
   });
@@ -391,6 +374,26 @@ describe('getItemFile', () => {
     await expect(getItemFile('x', 'user-1')).resolves.toBeNull();
 
     prismaMock.item.findFirst.mockResolvedValueOnce({ fileUrl: null, fileName: 'a', fileSize: 1, itemType: { name: 'file' } });
+    await expect(getItemFile('x', 'user-1')).resolves.toBeNull();
+  });
+
+  it("returns null when the item's key points into another user's folder", async () => {
+    prismaMock.item.findFirst.mockResolvedValue({
+      fileUrl: 'users/user-b/file/1-secret.pdf',
+      fileName: 'secret.pdf',
+      fileSize: 10,
+      itemType: { name: 'file' },
+    });
+
+    await expect(getItemFile('item-1', 'user-a')).resolves.toBeNull();
+  });
+
+  it('returns null for placeholder and prefix-lookalike keys', async () => {
+    prismaMock.item.findFirst.mockResolvedValueOnce({ fileUrl: '#mock-url-pdf', fileName: 'a', fileSize: 1, itemType: { name: 'file' } });
+    await expect(getItemFile('x', 'user-1')).resolves.toBeNull();
+
+    // "user-10" starts with "user-1" but is a different folder
+    prismaMock.item.findFirst.mockResolvedValueOnce({ fileUrl: 'users/user-10/file/1-a.pdf', fileName: 'a', fileSize: 1, itemType: { name: 'file' } });
     await expect(getItemFile('x', 'user-1')).resolves.toBeNull();
   });
 });
