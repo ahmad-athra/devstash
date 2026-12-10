@@ -9,6 +9,7 @@ import {
   getThumbnailKey,
   THUMBNAIL_MAX_SIZE,
   THUMBNAIL_MIME_TYPE,
+  isOwnStorageKey,
   isStorageKey,
   isUploadKind,
   matchesFileSignature,
@@ -208,6 +209,21 @@ describe('titleFromFileName', () => {
   it('keeps names without an extension, and dotfiles', () => {
     expect(titleFromFileName('README')).toBe('README');
     expect(titleFromFileName('.env')).toBe('.env');
+  });
+});
+
+describe('isOwnStorageKey', () => {
+  it("accepts keys under the user's own folder", () => {
+    expect(isOwnStorageKey('users/u1/image/abc-photo.png', 'u1')).toBe(true);
+  });
+
+  it("rejects other users' folders, lookalike prefixes and invalid keys", () => {
+    expect(isOwnStorageKey('users/u2/image/abc-photo.png', 'u1')).toBe(false);
+    expect(isOwnStorageKey('users/u10/image/abc-photo.png', 'u1')).toBe(false);
+    expect(isOwnStorageKey('users/u1/../u2/file/a.pdf', 'u1')).toBe(false);
+    expect(isOwnStorageKey('#mock-url-png', 'u1')).toBe(false);
+    expect(isOwnStorageKey(null, 'u1')).toBe(false);
+    expect(isOwnStorageKey('users//file/a.pdf', '')).toBe(false);
   });
 });
 

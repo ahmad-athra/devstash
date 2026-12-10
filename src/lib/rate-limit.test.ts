@@ -148,3 +148,25 @@ describe("createRateLimitResponse", () => {
     });
   });
 });
+
+describe("rate limit configs for user-scoped types", () => {
+  it.each([
+    ["changePassword", 5, "15 m", "ratelimit:user:change-password"],
+    ["deleteAccount", 3, "1 h", "ratelimit:user:delete-account"],
+    ["itemWrite", 60, "1 m", "ratelimit:items:write"],
+  ] as const)("%s uses %i requests per %s", async (type, requests, window, prefix) => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://example.upstash.io");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "token");
+    limitMock.mockResolvedValue({ success: true, remaining: 1, reset: 1 });
+    const { Ratelimit } = await import("@upstash/ratelimit");
+    vi.mocked(Ratelimit.slidingWindow).mockClear();
+    vi.mocked(Ratelimit).mockClear();
+    const { checkRateLimit } = await loadModule();
+
+    await checkRateLimit(type, "user:u1");
+
+    const { Ratelimit: Fresh } = await import("@upstash/ratelimit");
+    expect(Fresh.slidingWindow).toHaveBeenCalledWith(requests, window);
+    expect(vi.mocked(Fresh).mock.calls[0][0]).toMatchObject({ prefix });
+  });
+});

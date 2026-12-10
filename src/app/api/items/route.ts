@@ -3,9 +3,18 @@ import { auth } from "@/auth";
 import { createFileItem } from "@/lib/file-items";
 import { MAX_UPLOAD_SIZE } from "@/lib/file-upload";
 import { checkRateLimit, createRateLimitResponse } from "@/lib/rate-limit";
+import { BodyTooLargeError, checkContentLength, readBodyWithLimit } from "@/lib/request-body";
 
 // Room for the multipart boundaries and the item fields
 const MAX_REQUEST_SIZE = MAX_UPLOAD_SIZE + 256 * 1024;
+
+function tooLargeResponse() {
+  return NextResponse.json({ error: "The file is too large", fieldErrors: { file: ["The file is too large"] } }, { status: 413 });
+}
+
+function lengthRequiredResponse() {
+  return NextResponse.json({ error: "The upload must include its size (Content-Length)" }, { status: 411 });
+}
 
 // Create a file / image item together with its file, in one request: the file is
 // only stored when the user clicks Create. Multipart form: `data` (the item fields
@@ -25,13 +34,23 @@ export async function POST(req: NextRequest) {
       return createRateLimitResponse(rateLimit);
     }
 
-    // Reject oversized bodies before reading them
-    const contentLength = Number(req.headers.get("content-length"));
-    if (contentLength > MAX_REQUEST_SIZE) {
-      return NextResponse.json({ error: "The file is too large", fieldErrors: { file: ["The file is too large"] } }, { status: 413 });
+    // Reject bodies without a valid length (e.g. chunked) or over the limit before
+    // reading them, then read no more than the declared length
+    const lengthCheck = checkContentLength(req.headers.get("content-length"), MAX_REQUEST_SIZE);
+    if (!lengthCheck.ok) {
+      return lengthCheck.status === 411 ? lengthRequiredResponse() : tooLargeResponse();
     }
 
-    const form = await req.formData().catch(() => null);
+    let body: Uint8Array<ArrayBuffer>;
+    try {
+      body = await readBodyWithLimit(req.body, lengthCheck.length);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) return tooLargeResponse();
+      throw error;
+    }
+
+    const contentType = req.headers.get("content-type") ?? "";
+    const form = await new Response(body, { headers: { "content-type": contentType } }).formData().catch(() => null);
     const data = form?.get("data");
     const file = form?.get("file");
     if (typeof data !== "string") {

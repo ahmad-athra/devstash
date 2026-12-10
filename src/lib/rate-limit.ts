@@ -14,7 +14,10 @@ export type RateLimitType =
   | "forgotPassword"
   | "resetPassword"
   | "resendVerification"
-  | "upload";
+  | "upload"
+  | "changePassword"
+  | "deleteAccount"
+  | "itemWrite";
 
 const RATE_LIMIT_CONFIGS: Record<
   RateLimitType,
@@ -49,6 +52,21 @@ const RATE_LIMIT_CONFIGS: Record<
     requests: 30,
     window: "10 m",
     prefix: "ratelimit:upload",
+  },
+  changePassword: {
+    requests: 5,
+    window: "15 m",
+    prefix: "ratelimit:user:change-password",
+  },
+  deleteAccount: {
+    requests: 3,
+    window: "1 h",
+    prefix: "ratelimit:user:delete-account",
+  },
+  itemWrite: {
+    requests: 60,
+    window: "1 m",
+    prefix: "ratelimit:items:write",
   },
 };
 

@@ -2,7 +2,7 @@ import { prisma } from '../prisma';
 import { Item, ItemSummary } from '@/types/dashboard';
 import { mapItem, mapItemSummary } from '../utils';
 import { getEditableFields, type CreateItemData, type UpdateItemData } from '../item-schema';
-import { isUploadKind } from '../file-upload';
+import { isOwnStorageKey, isUploadKind } from '../file-upload';
 
 // Fields a card needs. `content` is only read to build the preview on the server;
 // the full text never reaches the browser from list queries.
@@ -26,32 +26,11 @@ const ITEM_SUMMARY_SELECT = {
   tags: { select: { tag: { select: { id: true, name: true } } } },
 } as const;
 
-// Fetch card data for all items of the specified user (or default demo user)
-export async function getItems(userId?: string): Promise<ItemSummary[]> {
-  let targetUserId = userId;
-
-  if (!targetUserId) {
-    // Find the seeded demo user
-    let user = await prisma.user.findUnique({
-      where: { email: 'demo@devstash.io' },
-    });
-
-    if (!user) {
-      // Fallback to first user in the database if demo user doesn't exist
-      user = await prisma.user.findFirst();
-    }
-    
-    targetUserId = user?.id;
-  }
-
-  if (!targetUserId) {
-    return [];
-  }
-
+// Fetch card data for all items of the given user. Always scoped to `userId`:
+// there is no fallback to another account.
+export async function getItems(userId: string): Promise<ItemSummary[]> {
   const dbItems = await prisma.item.findMany({
-    where: {
-      userId: targetUserId,
-    },
+    where: { userId },
     select: ITEM_SUMMARY_SELECT,
     // Most recently updated first, matching the client-side list order
     orderBy: {
@@ -110,13 +89,14 @@ export interface ItemFile {
 }
 
 // The uploaded file of a file / image item, scoped to its owner.
-// Returns null when the item doesn't exist, belongs to another user or has no file.
+// Returns null when the item doesn't exist, belongs to another user or has no file,
+// and when its key isn't under the owner's own storage folder (`users/{userId}/`).
 export async function getItemFile(id: string, userId: string): Promise<ItemFile | null> {
   const dbItem = await prisma.item.findFirst({
     where: { id, userId, contentType: 'FILE' },
     select: { fileUrl: true, fileName: true, fileSize: true, itemType: { select: { name: true } } },
   });
-  if (!dbItem?.fileUrl) return null;
+  if (!dbItem || !isOwnStorageKey(dbItem.fileUrl, userId)) return null;
 
   return {
     key: dbItem.fileUrl,

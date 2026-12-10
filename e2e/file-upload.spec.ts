@@ -1,3 +1,4 @@
+import http from "node:http";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // Uploads go to a real S3 bucket, which CI does not have configured yet.
@@ -311,6 +312,57 @@ test.describe("file and image upload", () => {
       await expectToast(page, `Deleted "${title}"`);
       await expect(row).toHaveCount(0);
       live = null;
+    });
+  });
+
+  test("rejects an upload without a Content-Length and creates nothing", async ({ context }) => {
+    const stamp = Date.now();
+    const title = `E2E chunked ${stamp}`;
+    const baseURL = new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000");
+    const cookie = (await context.cookies(baseURL.origin)).map((c) => `${c.name}=${c.value}`).join("; ");
+    const boundary = `----e2e${stamp}`;
+    const parts = [
+      `--${boundary}\r\nContent-Disposition: form-data; name="data"\r\n\r\n${JSON.stringify({ title, typeName: "image" })}\r\n`,
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="chunked.png"\r\nContent-Type: image/png\r\n\r\n`,
+    ];
+
+    // Playwright's request context always sets Content-Length, so send a chunked
+    // (Transfer-Encoding) request with node:http, reusing the signed-in cookies.
+    const status = await test.step("send a chunked upload", () =>
+      new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const req = http.request(
+          {
+            hostname: baseURL.hostname,
+            port: baseURL.port,
+            path: "/api/items",
+            method: "POST",
+            headers: { cookie, "content-type": `multipart/form-data; boundary=${boundary}`, "transfer-encoding": "chunked" },
+          },
+          (res) => {
+            let body = "";
+            res.on("data", (chunk: Buffer) => (body += chunk.toString()));
+            res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+          },
+        );
+        req.on("error", reject);
+        req.write(parts[0]);
+        req.write(parts[1]);
+        req.write(PNG_BYTES);
+        req.end(`\r\n--${boundary}--\r\n`);
+      }),
+    );
+
+    await test.step("the server answers 411 with a JSON error", async () => {
+      expect(status.status).toBe(411);
+      expect(JSON.parse(status.body)).toEqual({ error: expect.any(String) });
+    });
+
+    await test.step("no item was created", async () => {
+      const page = await context.newPage();
+      await page.goto("/items/images");
+      await expect(page.getByRole("button", { name: "Add item" })).toBeVisible();
+      await expect(page.getByText(title)).toHaveCount(0);
+      await page.close();
     });
   });
 
